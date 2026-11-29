@@ -1,76 +1,115 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Votación de alojamientos</title>
+<title>¿Dónde vamos de vacaciones?</title>
 <style>
-body{font-family:system-ui,sans-serif;margin:0;background:#f5f5f7;color:#222}
-header{background:#ff385c;color:#fff;padding:14px;text-align:center;position:sticky;top:0;z-index:5}
-h1{font-size:20px;margin:0 0 8px}
-.who button{font-size:16px;padding:10px 14px;margin:3px;border:2px solid #fff;border-radius:22px;background:transparent;color:#fff}
-.who button.on{background:#fff;color:#ff385c;font-weight:700}
-main{max-width:720px;margin:auto;padding:12px}
-.card{background:#fff;border-radius:16px;margin:14px 0;overflow:hidden;box-shadow:0 2px 8px #0002}
-.card img{width:100%;height:220px;object-fit:cover;display:block;background:#ddd}
-.card iframe{width:100%;height:200px;border:0}
-.in{padding:12px}.in h2{margin:0 0 4px;font-size:18px}
-.meta{color:#555;margin:4px 0}
-.stars button{font-size:34px;background:none;border:0;color:#ccc;padding:2px 6px;cursor:pointer}
-.stars button.f{color:#f5a623}
-.stars .z{font-size:14px;border:1px solid #bbb;border-radius:12px;color:#555;padding:6px 10px;vertical-align:middle}
-.stars .z.f{background:#333;color:#fff}
-.res{font-size:14px;color:#444;margin-top:6px}
-a.btn{display:inline-block;background:#ff385c;color:#fff;padding:8px 14px;border-radius:10px;text-decoration:none;margin:6px 0}
+body{font-family:system-ui,sans-serif;margin:0;background:#fff7e6;color:#222;font-size:18px}
+header{background:#ff385c;color:#fff;padding:12px;text-align:center}
+h1{font-size:22px;margin:0}
+.sub{font-size:15px;margin-top:4px}
+main{max-width:720px;margin:auto;padding:12px 12px 100px}
+.box{background:#fff;border-radius:18px;padding:16px;margin:14px 0;box-shadow:0 2px 8px #0002}
+.box h2{margin-top:0}
+.ex{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:20px}
+.ex .ic{font-size:34px;min-width:70px;text-align:center}
+.names button{display:block;width:100%;font-size:26px;padding:20px;margin:12px 0;border:0;border-radius:18px;background:#fff;box-shadow:0 2px 8px #0002;cursor:pointer}
+.card{background:#fff;border-radius:18px;margin:16px 0;overflow:hidden;box-shadow:0 2px 8px #0002}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:4px;background:#ddd}
+.gal img{height:230px;min-width:85%;object-fit:cover;scroll-snap-align:start}
+.gal img:only-child{min-width:100%}
+.card iframe{width:100%;height:140px;border:0;display:block}
+.in{padding:12px}.in h2{margin:0 0 6px;font-size:21px}
+.facts{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.facts span{background:#f0f0f3;border-radius:12px;padding:6px 10px;font-size:16px}
+.addr{color:#555;font-size:15px}
+a.btn{display:inline-block;background:#ff385c;color:#fff;padding:8px 14px;border-radius:10px;text-decoration:none;margin:6px 0;font-size:16px}
+.vote{display:flex;gap:8px;margin:10px 0}
+.vote button{flex:1;font-size:15px;padding:10px 4px;border:3px solid #ddd;border-radius:14px;background:#fff;line-height:1.2;cursor:pointer}
+.vote button b{display:block;font-size:30px}
+.vote .up.on{border-color:#f5a623;background:#fff3d6}
+.vote .mid.on{border-color:#888;background:#eee}
+.vote .down.on{border-color:#d00;background:#ffe0e0}
+.res{font-size:14px;color:#444}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px;display:flex;gap:8px;box-shadow:0 -2px 8px #0002}
+.nav button{flex:1;font-size:18px;padding:16px;border:0;border-radius:14px;background:#ff385c;color:#fff}
+.nav button.g{background:#ddd;color:#222;flex:.5}
 details{background:#fff;border-radius:12px;padding:12px;margin:14px 0}
-input{width:100%;box-sizing:border-box;padding:10px;margin:4px 0;font-size:16px}
+input,textarea{width:100%;box-sizing:border-box;padding:10px;margin:4px 0;font-size:16px}
 .add{background:#222;color:#fff;border:0;padding:12px;border-radius:10px;width:100%;font-size:16px}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+td,th{padding:10px;border-bottom:1px solid #eee;text-align:left}
 </style></head><body>
-<header><h1>🏡 ¿Qué alojamiento elegimos?</h1>
-<div class="who" id="who"></div></header>
-<main>
-<p id="hint" style="text-align:center">👆 Primero elige tu nombre</p>
-<div id="list"></div>
-<details><summary><b>➕ Añadir alojamiento</b></summary>
-<input id="t" placeholder="Nombre (ej. Loft en el centro)">
-<input id="u" placeholder="Enlace de Airbnb">
-<input id="i" placeholder="URL de la foto (clic derecho en la foto → copiar dirección de imagen)">
-<input id="a" placeholder="Dirección (ej. Calle Mayor 5, Madrid)">
-<input id="b" type="number" placeholder="Habitaciones">
-<input id="ba" type="number" step="0.5" placeholder="Baños">
-<button class="add" onclick="addApt()">Guardar</button></details>
-</main>
+<header><h1>🏡 ¿Dónde vamos de vacaciones?</h1><div class="sub" id="sub"></div></header>
+<main id="main"></main>
+<div class="nav" id="nav"></div>
 <script>
 const SUPABASE_URL="https://qkylkuwqemgakypfmoxe.supabase.co";
 const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFreWxrdXdxZW1nYWt5cGZtb3hlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MjE3MjUsImV4cCI6MjExMTQ5NzcyNX0.ulhzg-KucSJhgKQ4euF5YUaaXq9na9iXZFpi3xlgcKM";
-const USERS=["Amelia","Olivia","Barbara","Swen"];
-let me=localStorage.getItem("me")||"",apts=[],votes=[];
+const USERS=["Amelia","Olivia","Swen"];
+let me=localStorage.getItem("me")||"",step=0,apts=[],votes=[];
 const H={apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,"Content-Type":"application/json"};
 const api=(p,o={})=>fetch(SUPABASE_URL+"/rest/v1/"+p,{headers:H,...o}).then(r=>r.status==204?null:r.json());
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-async function load(){apts=await api("apartments?order=id");votes=await api("votes");render()}
+const $=id=>document.getElementById(id);
+async function load(){try{apts=await api("apartments?order=id");votes=await api("votes")}catch(e){}
+ if(!document.activeElement||!/INPUT|TEXTAREA/.test(document.activeElement.tagName))render()}
+const sum=id=>votes.filter(x=>x.apartment_id==id).reduce((s,x)=>s+x.stars,0);
+const sg=n=>n>0?"+"+n:String(n);
+function face(x){return x==null?"?":x>0?"⭐":x<0?"🔴":"☆"}
+function card(a){
+ const v=votes.filter(x=>x.apartment_id==a.id),mine=(v.find(x=>x.voter==me)||{}).stars;
+ const imgs=(a.images||a.image||"").split(/\s+/).filter(Boolean);
+ return `<div class="card">${imgs.length?`<div class="gal">${imgs.map(s=>`<img loading="lazy" src="${esc(s)}" alt="">`).join("")}</div>`:""}
+ ${a.address?`<iframe loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(a.address)}&z=14&output=embed"></iframe>`:""}
+ <div class="in"><h2>${esc(a.title)}</h2>
+ <div class="facts"><span>🚪 ${esc(a.bedrooms)} dormitorios</span><span>🛏️ ${esc(a.beds??"?")} camas</span><span>🛁 ${esc(a.baths??"?")} baños</span></div>
+ <div class="addr">📍 ${esc(a.address)}</div>
+ <a class="btn" href="${esc(a.url)}" target="_blank" rel="noopener">Ver más fotos</a>
+ <div class="vote">
+  <button class="up ${mine===1?"on":""}" onclick="vote(${a.id},1)"><b>⭐</b>Me gusta</button>
+  <button class="mid ${mine===0?"on":""}" onclick="vote(${a.id},0)"><b>☆</b>Me da igual</button>
+  <button class="down ${mine===-1?"on":""}" onclick="vote(${a.id},-1)"><b><span style="color:#d00">★</span>🙁</b>No me gusta</button>
+ </div>
+ <div class="res">Puntos: <b>${sg(sum(a.id))}</b> · ${USERS.map(u=>{const x=v.find(y=>y.voter==u);return u+" "+face(x?x.stars:null)}).join(" · ")}</div></div></div>`}
+function form(n){return `<details><summary><b>➕ Añadir apartamento de ${n} dormitorios</b></summary>
+<input id="f_t" placeholder="Nombre (ej. Casa con piscina)">
+<input id="f_u" placeholder="Enlace de Airbnb">
+<textarea id="f_i" rows="4" placeholder="URLs de fotos, una por línea"></textarea>
+<input id="f_a" placeholder="Dirección (ej. Calle Mayor 5, Madrid)">
+<input id="f_beds" type="number" placeholder="Número de camas">
+<input id="f_ba" type="number" step="0.5" placeholder="Número de baños">
+<button class="add" onclick="addApt(${n})">Guardar</button></details>`}
 function render(){
- who.innerHTML=USERS.map(u=>`<button class="${u==me?"on":""}" onclick="pick('${u}')">${u}</button>`).join("");
- hint.style.display=me?"none":"block";
- list.innerHTML=apts.map(a=>{
-  const v=votes.filter(x=>x.apartment_id==a.id),mine=(v.find(x=>x.voter==me)||{}).stars;
-  const avg=v.length?(v.reduce((s,x)=>s+x.stars,0)/v.length).toFixed(1):"–";
-  const st=[1,2,3].map(n=>`<button class="${mine>=n?"f":""}" onclick="vote(${a.id},${n})">★</button>`).join("");
-  return `<div class="card">${a.image?`<img src="${esc(a.image)}" alt="">`:""}
-  ${a.address?`<iframe loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(a.address)}&output=embed"></iframe>`:""}
-  <div class="in"><h2>${esc(a.title)}</h2>
-  <div class="meta">📍 ${esc(a.address)}<br>🛏️ ${esc(a.bedrooms)} habitaciones · 🛁 ${esc(a.baths)} baños</div>
-  <a class="btn" href="${esc(a.url)}" target="_blank" rel="noopener">Ver en Airbnb</a>
-  <div class="stars"><button class="z ${mine===0?"f":""}" onclick="vote(${a.id},0)">0 ✖</button>${st}</div>
-  <div class="res">Media: <b>${avg}</b> ⭐ · ${USERS.map(u=>{const x=v.find(y=>y.voter==u);return u+": "+(x?x.stars:"?")}).join(" · ")}</div>
-  </div></div>`}).join("")||"<p style='text-align:center'>Aún no hay alojamientos.</p>"}
-function pick(u){me=u;localStorage.setItem("me",u);render()}
+ const nav=$("nav"),main=$("main");
+ $("sub").textContent=step>1?`Hola ${me} · paso ${step-1} de 3`:"";
+ if(step==0){
+  main.innerHTML=`<div class="box"><h2>👋 ¡Hola!</h2>
+  <p>Esta página sirve para elegir <b>el apartamento de este año</b> con papá. 🌴</p>
+  <p>Tu voto es muy importante. ¡Entre todos decidimos!</p></div>
+  <div class="box"><h2>🗳️ ¿Cómo se vota?</h2>
+  <p>Mira cada apartamento. Luego toca un botón:</p>
+  <div class="ex"><span class="ic">⭐</span><span><b>+1</b> ¡Me gusta!</span></div>
+  <div class="ex"><span class="ic">☆</span><span><b>0</b> Me da igual</span></div>
+  <div class="ex"><span class="ic"><span style="color:#d00">★</span>🙁</span><span><b>-1</b> No me gusta</span></div>
+  <p>Puedes cambiar tu voto cuando quieras. Gana el apartamento con más puntos. 🏆</p></div>`;
+  nav.innerHTML=`<button onclick="go(me?2:1)">¡Empezar! →</button>`;return}
+ if(step==1){
+  main.innerHTML=`<h2>¿Quién eres?</h2><div class="names">${USERS.map(u=>`<button onclick="pick('${u}')">👤 ${u}</button>`).join("")}</div>`;
+  nav.innerHTML=`<button class="g" onclick="go(0)">← Atrás</button>`;return}
+ if(step==2||step==3){const n=step==2?2:3,l=apts.filter(a=>a.bedrooms==n);
+  main.innerHTML=`<h2>🚪 Apartamentos con ${n} dormitorios</h2>`+(l.map(card).join("")||"<p>Todavía no hay apartamentos.</p>")+form(n);
+  nav.innerHTML=`<button class="g" onclick="go(${step-1})">← Atrás</button><button onclick="go(${step+1})">${step==2?"Siguiente: 3 dormitorios →":"Ver resultados →"}</button>`;return}
+ const r=apts.map(a=>({a,s:sum(a.id),c:votes.filter(v=>v.apartment_id==a.id).length})).sort((x,y)=>y.s-x.s);
+ main.innerHTML=`<h2>🏆 Resultados</h2><table><tr><th>Apartamento</th><th>Dorm.</th><th>Puntos</th><th>Votos</th></tr>${r.map(({a,s,c})=>`<tr><td><a href="${esc(a.url)}" target="_blank">${esc(a.title)}</a></td><td>${esc(a.bedrooms)}</td><td><b>${sg(s)}</b></td><td>${c}/3</td></tr>`).join("")}</table>`;
+ nav.innerHTML=`<button class="g" onclick="go(3)">← Atrás</button><button onclick="go(2)">Cambiar votos</button>`}
+function go(s){step=s;render();scrollTo(0,0)}
+function pick(u){me=u;localStorage.setItem("me",u);go(2)}
 async function vote(id,s){
- if(!me)return alert("Primero elige tu nombre");
  votes=votes.filter(x=>!(x.apartment_id==id&&x.voter==me));votes.push({apartment_id:id,voter:me,stars:s});render();
  await api("votes?on_conflict=apartment_id,voter",{method:"POST",headers:{...H,Prefer:"resolution=merge-duplicates"},body:JSON.stringify({apartment_id:id,voter:me,stars:s})})}
-async function addApt(){
- const a={title:t.value,url:u.value,image:i.value,address:document.getElementById("a").value,bedrooms:+b.value||null,baths:+ba.value||null};
+async function addApt(n){
+ const a={title:$("f_t").value,url:$("f_u").value,images:$("f_i").value,address:$("f_a").value,bedrooms:n,beds:+$("f_beds").value||null,baths:+$("f_ba").value||null};
  if(!a.title||!a.url)return alert("Falta nombre o enlace");
- await api("apartments",{method:"POST",body:JSON.stringify(a)});
- document.querySelectorAll("details input").forEach(x=>x.value="");load()}
-load();setInterval(load,15000);
+ await api("apartments",{method:"POST",body:JSON.stringify(a)});load()}
+render();load();setInterval(load,15000);
 </script></body></html>
