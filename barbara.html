@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Apartamentos disponibles</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#fff7e6;color:#222;font-size:17px}
+header{background:#ff385c;color:#fff;padding:14px;text-align:center}
+h1{font-size:20px;margin:0}
+header p{margin:6px 0 0;font-size:14px}
+main{max-width:720px;margin:auto;padding:12px 12px 40px}
+.card{background:#fff;border-radius:18px;margin:16px 0;overflow:hidden;box-shadow:0 2px 8px #0002}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:4px;background:#ddd}
+.gal img{width:92%;aspect-ratio:4/3;object-fit:cover;flex:none;scroll-snap-align:start;cursor:zoom-in}
+@media(min-width:600px){.gal img{width:60%}}
+.in{padding:12px}
+.in h2{margin:4px 0;font-size:21px}
+.new{display:inline-block;background:#22a559;color:#fff;border-radius:12px;padding:4px 12px;font-weight:700;margin-bottom:6px}
+.facts{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.facts span{background:#f0f0f3;border-radius:12px;padding:6px 10px;font-size:16px}
+.addr{margin:8px 0;font-size:16px}
+.card iframe{width:100%;height:220px;border:0;border-radius:12px;display:block;margin:8px 0}
+a.lk{color:#ff385c;font-weight:700}
+#map{height:50vh;border-radius:14px;margin:12px 0}
+#lb{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#000;z-index:2000}
+#lbs{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory}
+#lbs img{width:100vw;height:100%;object-fit:contain;flex:none;scroll-snap-align:center}
+#lb .x{position:absolute;top:10px;right:10px;z-index:2;font-size:24px;background:#0008;color:#fff;border:0;border-radius:50%;width:48px;height:48px}
+#lb .ar{position:absolute;top:50%;z-index:2;font-size:34px;background:#0008;color:#fff;border:0;border-radius:50%;width:48px;height:48px;margin-top:-24px}
+</style></head><body>
+<header><h1>🏡 Apartamentos disponibles</h1><p>Vista solo para consultar · aquí no se vota</p></header>
+<main><div id="map"></div><p id="mapmsg" style="font-size:14px;color:#777"></p><div id="list">Cargando…</div></main>
+<div id="lb"><button class="x" onclick="lbClose()">✕</button><button class="ar" style="left:8px" onclick="lbMove(-1)">‹</button><button class="ar" style="right:8px" onclick="lbMove(1)">›</button><div id="lbs"></div></div>
+<script>
+const SUPABASE_URL="https://qkylkuwqemgakypfmoxe.supabase.co";
+const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFreWxrdXdxZW1nYWt5cGZtb3hlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MjE3MjUsImV4cCI6MjExMTQ5NzcyNX0.ulhzg-KucSJhgKQ4euF5YUaaXq9na9iXZFpi3xlgcKM";
+const H={apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sleep=t=>new Promise(r=>setTimeout(r,t));
+const rid=a=>(String(a.url).match(/rooms\/(\d+)/)||[])[1]||"";
+const name=a=>a.title||"Apartamento "+rid(a).slice(-4);
+let apts=[],IMGS={},lastNom=0;
+const OA="23456789CFGHJMPQRVWX";
+function olcDecode(c){c=c.replace("+","");let lat=-90,lng=-180,res=20,last=20;for(let i=0;i<10&&i+1<c.length;i+=2){lat+=OA.indexOf(c[i])*res;lng+=OA.indexOf(c[i+1])*res;last=res;res/=20}return{lat:lat+last/2,lng:lng+last/2}}
+function olcPrefix(r){const la=r.lat+90,ln=r.lng+180,a1=Math.floor(la/20),b1=Math.floor(ln/20),a2=Math.floor(la-a1*20),b2=Math.floor(ln-b1*20);return OA[a1]+OA[b1]+OA[a2]+OA[b2]}
+async function nominatim(text){try{const w=Math.max(0,lastNom+1100-Date.now());lastNom=Date.now()+w;if(w)await sleep(w);
+ const r=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(text));const d=await r.json();
+ return d&&d[0]?{lat:+d[0].lat,lng:+d[0].lon}:null}catch(e){return null}}
+async function coords(a){const addr=(a.address||"").trim();if(!addr)return null;
+ const key="geo_"+addr;try{const c=JSON.parse(localStorage.getItem(key)||"null");if(c)return c}catch(e){}
+ let res=null,m;
+ if(m=addr.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/))res={lat:+m[1],lng:+m[2]};
+ else if(m=addr.match(/^([23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{2,3})\s*(.*)$/i)){
+  const code=m[1].toUpperCase(),rest=m[2],before=code.split("+")[0].length;
+  if(before==8)res=olcDecode(code);
+  else if(before>=4&&rest){const ref=await nominatim(rest);if(ref){const r=olcDecode(olcPrefix(ref)+code);if(r.lat-ref.lat>0.5)r.lat-=1;if(r.lat-ref.lat<-0.5)r.lat+=1;if(r.lng-ref.lng>0.5)r.lng-=1;if(r.lng-ref.lng<-0.5)r.lng+=1;res=r}}
+ }else res=await nominatim(addr);
+ if(res)localStorage.setItem(key,JSON.stringify(res));return res}
+function card(a){
+ const id=rid(a),u="https://www.airbnb.com/rooms/"+id;
+ const imgs=(a.images||"").split(/\s+/).filter(Boolean);IMGS[a.id]=imgs;
+ const chips=`<span>🚪 ${esc(a.bedrooms)} dormitorios</span>`+(a.beds?`<span>🛏️ ${esc(a.beds)} camas</span>`:"")+(a.baths?`<span>🛁 ${esc(a.baths)} baños</span>`:"")+(a.parking=="yes"?`<span>🚗 estacionamiento</span>`:a.parking=="no"?`<span>🚫 sin estacionamiento</span>`:"");
+ const gal=imgs.length?`<div class="gal">${imgs.map((s,i)=>`<img loading="lazy" referrerpolicy="no-referrer" onclick="lb(${a.id},${i})" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.split('?')[0]}" src="${esc(s)}" alt="">`).join("")}</div>`:"";
+ const ad=a.address?`<div class="addr">📍 <b>Dirección:</b> ${esc(a.address)} · <a class="lk" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.address)}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a></div><iframe loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(a.address)}&z=15&output=embed"></iframe>`:"";
+ return `<div class="card" id="c${a.id}">${gal}<div class="in">${a.is_new?'<div class="new">🆕 Nuevo</div>':""}<h2>${esc(name(a))}</h2><div class="facts">${chips}</div>${ad}<a class="lk" href="${esc(u)}" target="_blank" rel="noopener">Ver en Airbnb ↗</a></div></div>`}
+function lb(id,i){const L=IMGS[id]||[],s=$("lbs");s.innerHTML=L.map(x=>`<img referrerpolicy="no-referrer" src="${esc(x)}" alt="">`).join("");$("lb").style.display="block";document.body.style.overflow="hidden";s.scrollLeft=i*s.clientWidth}
+function lbClose(){$("lb").style.display="none";$("lbs").innerHTML="";document.body.style.overflow=""}
+function lbMove(d){const s=$("lbs");s.scrollBy({left:d*s.clientWidth,behavior:"smooth"})}
+async function drawMap(){
+ if(!window.L){$("map").style.display="none";return}
+ const map=L.map("map").setView([-33.0,-71.5],9);
+ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap",referrerPolicy:"strict-origin-when-cross-origin"}).addTo(map);
+ const pts=[],miss=[];
+ for(const a of apts){const c=await coords(a);if(!c){miss.push(name(a));continue}
+  const mk=L.marker([c.lat,c.lng]).addTo(map);mk.bindTooltip(String(name(a)).slice(0,24),{permanent:true,direction:"top"});
+  mk.on("click",()=>{const el=$("c"+a.id);if(el)el.scrollIntoView({behavior:"smooth"})});
+  pts.push([c.lat,c.lng]);if(pts.length==1)map.setView(pts[0],14);else map.fitBounds(pts,{padding:[40,40],maxZoom:15})}
+ if(miss.length)$("mapmsg").textContent="Sin ubicación: "+miss.join(", ")}
+async function init(){try{const r=await fetch(SUPABASE_URL+"/rest/v1/apartments?order=id",{headers:H});apts=await r.json();
+ $("list").innerHTML=apts.length?apts.map(card).join(""):"<p>Todavía no hay apartamentos.</p>";drawMap()}catch(e){$("list").textContent="No se pudo cargar."}}
+init();
+</script></body></html>
