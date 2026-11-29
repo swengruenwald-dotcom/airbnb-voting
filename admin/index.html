@@ -11,8 +11,10 @@ input,textarea,select{width:100%;box-sizing:border-box;padding:10px;margin:4px 0
 button{font-size:16px;padding:12px;border:0;border-radius:10px;cursor:pointer}
 .save{background:#222;color:#fff;width:100%;margin-top:8px}
 .start{background:#22a559;color:#fff;width:100%;margin:8px 0}
-.card{background:#fff;border-radius:12px;padding:12px;margin:10px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.del{background:#fdd;color:#900}
+.card{background:#fff;border-radius:12px;padding:12px;margin:10px 0}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.row button{padding:8px 10px;font-size:14px;background:#eee}
+.del{background:#fdd!important;color:#900}
 .tag{background:#22a559;color:#fff;border-radius:8px;padding:2px 8px;font-size:13px}
 #msg{color:#070;min-height:22px}
 small{color:#666}
@@ -22,9 +24,10 @@ small{color:#666}
 <textarea id="src" rows="4" placeholder="https://www.airbnb.com/rooms/123... oder <div class=&quot;airbnb-embed-frame&quot; ..."></textarea>
 <select id="n"><option value="2">2 Schlafzimmer</option><option value="3">3 Schlafzimmer</option></select>
 <input id="t" placeholder="Name (optional, z.B. Casa con piscina)">
-<input id="a" placeholder="Ort für die Karte (z.B. Concón, Valparaíso, Chile)">
+<input id="a" placeholder="Ort für die Karte (z.B. Montemar, Concón, Chile)">
 <input id="beds" type="number" placeholder="Betten (optional)">
 <input id="ba" type="number" step="0.5" placeholder="Bäder (optional)">
+<textarea id="i" rows="3" placeholder="Foto-URLs (optional, mit Leerzeichen oder Zeilenumbruch getrennt)"></textarea>
 <button class="save" onclick="add()">Speichern (wird als 🆕 Nuevo markiert)</button>
 <div id="msg"></div>
 <h2>Vorhandene Apartments</h2>
@@ -38,9 +41,15 @@ const H={apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,"Content-Type"
 const api=(p,o={})=>fetch(SUPABASE_URL+"/rest/v1/"+p,{headers:H,...o}).then(r=>r.status==204?null:r.json());
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-async function load(){const l=await api("apartments?order=bedrooms,id");
- $("list").innerHTML=l.map(a=>`<div class="card"><span><b>${esc(a.title||a.url)}</b> ${a.is_new?'<span class="tag">🆕 Nuevo</span>':""}<br><select style="width:auto" onchange="setBed(${a.id},this.value)"><option value="2" ${a.bedrooms==2?"selected":""}>2 Schlafzimmer</option><option value="3" ${a.bedrooms==3?"selected":""}>3 Schlafzimmer</option></select></span><button class="del" onclick="del(${a.id})">Löschen</button></div>`).join("")||"<p>Noch keine.</p>"}
-async function setBed(id,v){await api("apartments?id=eq."+id,{method:"PATCH",body:JSON.stringify({bedrooms:+v})});$("msg").textContent="✅ Schlafzimmer geändert";load()}
+let L=[];
+async function load(){L=await api("apartments?order=bedrooms,id");
+ $("list").innerHTML=L.map(a=>`<div class="card"><b>${esc(a.title||a.url)}</b> ${a.is_new?'<span class="tag">🆕 Nuevo</span>':""}<br><small>📍 ${esc(a.address||"–")} · 🖼️ ${(a.images||"").split(/\s+/).filter(Boolean).length} Fotos</small>
+ <div class="row"><select style="width:auto" onchange="setBed(${a.id},this.value)"><option value="2" ${a.bedrooms==2?"selected":""}>2 Schlafzimmer</option><option value="3" ${a.bedrooms==3?"selected":""}>3 Schlafzimmer</option></select>
+ <button onclick="editMap(${a.id})">📍 Karte</button><button onclick="editPics(${a.id})">🖼️ Fotos</button><button class="del" onclick="del(${a.id})">Löschen</button></div></div>`).join("")||"<p>Noch keine.</p>"}
+const patch=(id,o)=>api("apartments?id=eq."+id,{method:"PATCH",body:JSON.stringify(o)});
+async function setBed(id,v){await patch(id,{bedrooms:+v});$("msg").textContent="✅ Schlafzimmer geändert";load()}
+async function editMap(id){const a=L.find(x=>x.id==id),v=prompt("Ort oder Adresse für die Karte (z.B. Montemar, Concón, Chile):",a.address||"");if(v!==null){await patch(id,{address:v||null});$("msg").textContent="✅ Karte geändert";load()}}
+async function editPics(id){const a=L.find(x=>x.id==id),v=prompt("Foto-URLs, mit Leerzeichen getrennt (leer = keine Fotos, dann wird die Airbnb-Vorschau gezeigt):",(a.images||"").trim());if(v!==null){await patch(id,{images:v.trim()});$("msg").textContent="✅ Fotos geändert";load()}}
 $("src").addEventListener("input",()=>{const s=$("src").value,g=(r)=>{const m=s.match(r);return m?m[1]:""};
  const bd=g(/(\d+)\s+bedrooms?/i),bs=g(/(\d+)\s+beds?\b/i),ba=g(/(\d+(?:\.\d+)?)\s+baths?/i),loc=g(/\bin\s+([^·<\n]+?)\s*·/i);
  if(bd&&(bd=="2"||bd=="3"))$("n").value=bd;
@@ -49,7 +58,7 @@ $("src").addEventListener("input",()=>{const s=$("src").value,g=(r)=>{const m=s.
 async function add(){
  const s=$("src").value,m=s.match(/rooms\/(\d+)/)||s.match(/data-id="(\d+)"/);
  if(!m)return alert("Keine Airbnb-ID gefunden. Bitte Link oder Einbettungscode einfügen.");
- const a={title:$("t").value||null,url:"https://www.airbnb.com/rooms/"+m[1],bedrooms:+$("n").value,beds:+$("beds").value||null,baths:+$("ba").value||null,address:$("a").value||null,images:"",is_new:true};
+ const a={title:$("t").value||null,url:"https://www.airbnb.com/rooms/"+m[1],bedrooms:+$("n").value,beds:+$("beds").value||null,baths:+$("ba").value||null,address:$("a").value||null,images:$("i").value.trim(),is_new:true};
  await api("apartments",{method:"POST",body:JSON.stringify(a)});
  document.querySelectorAll("input,textarea").forEach(x=>x.value="");
  $("msg").textContent="✅ Gespeichert";load()}
