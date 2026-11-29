@@ -23,6 +23,12 @@ main{max-width:720px;margin:auto;padding:12px 12px 40px}
 .addr{margin:8px 0;font-size:16px}
 .card iframe{width:100%;height:220px;border:0;border-radius:12px;display:block;margin:8px 0}
 a.lk{color:#ff385c;font-weight:700}
+.vote{display:flex;gap:8px;margin:10px 0}
+.vote button{flex:1;font-size:15px;padding:10px 4px;border:3px solid #ddd;border-radius:14px;background:#fff;line-height:1.2;cursor:pointer}
+.vote button b{display:block;font-size:30px}
+.vote .up.on{border-color:#f5a623;background:#fff3d6}
+.vote .mid.on{border-color:#888;background:#eee}
+.vote .down.on{border-color:#d00;background:#ffe0e0}
 #map{height:50vh;border-radius:14px;margin:12px 0}
 #lb{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#000;z-index:2000}
 #lbs{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory}
@@ -30,19 +36,21 @@ a.lk{color:#ff385c;font-weight:700}
 #lb .x{position:absolute;top:10px;right:10px;z-index:2;font-size:24px;background:#0008;color:#fff;border:0;border-radius:50%;width:48px;height:48px}
 #lb .ar{position:absolute;top:50%;z-index:2;font-size:34px;background:#0008;color:#fff;border:0;border-radius:50%;width:48px;height:48px;margin-top:-24px}
 </style></head><body>
-<header><h1>🏡 Apartamentos disponibles</h1><p>Vista solo para consultar · aquí no se vota</p></header>
+<header><h1>🏡 Apartamentos disponibles</h1><p>Hola Bárbara 👋 Aquí puedes ver todo y dar tu opinión. Tu voto se ve en el resumen, pero no cuenta en los puntos.</p></header>
 <main><div id="map"></div><p id="mapmsg" style="font-size:14px;color:#777"></p><div id="list">Cargando…</div></main>
 <div id="lb"><button class="x" onclick="lbClose()">✕</button><button class="ar" style="left:8px" onclick="lbMove(-1)">‹</button><button class="ar" style="right:8px" onclick="lbMove(1)">›</button><div id="lbs"></div></div>
 <script>
 const SUPABASE_URL="https://qkylkuwqemgakypfmoxe.supabase.co";
 const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFreWxrdXdxZW1nYWt5cGZtb3hlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MjE3MjUsImV4cCI6MjExMTQ5NzcyNX0.ulhzg-KucSJhgKQ4euF5YUaaXq9na9iXZFpi3xlgcKM";
 const H={apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY};
+const HJ={...H,"Content-Type":"application/json"};
+const ME="Barbara";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sleep=t=>new Promise(r=>setTimeout(r,t));
 const rid=a=>(String(a.url).match(/rooms\/(\d+)/)||[])[1]||"";
 const name=a=>a.title||"Apartamento "+rid(a).slice(-4);
-let apts=[],IMGS={},lastNom=0;
+let apts=[],IMGS={},lastNom=0,bv={};
 const OA="23456789CFGHJMPQRVWX";
 function olcDecode(c){c=c.replace("+","");let lat=-90,lng=-180,res=20,last=20;for(let i=0;i<10&&i+1<c.length;i+=2){lat+=OA.indexOf(c[i])*res;lng+=OA.indexOf(c[i+1])*res;last=res;res/=20}return{lat:lat+last/2,lng:lng+last/2}}
 function olcPrefix(r){const la=r.lat+90,ln=r.lng+180,a1=Math.floor(la/20),b1=Math.floor(ln/20),a2=Math.floor(la-a1*20),b2=Math.floor(ln-b1*20);return OA[a1]+OA[b1]+OA[a2]+OA[b2]}
@@ -65,7 +73,10 @@ function card(a){
  const chips=`<span>🚪 ${esc(a.bedrooms)} dormitorios</span>`+(a.beds?`<span>🛏️ ${esc(a.beds)} camas</span>`:"")+(a.baths?`<span>🛁 ${esc(a.baths)} baños</span>`:"")+(a.parking=="yes"?`<span>🚗 estacionamiento</span>`:a.parking=="no"?`<span>🚫 sin estacionamiento</span>`:"");
  const gal=imgs.length?`<div class="gal">${imgs.map((s,i)=>`<img loading="lazy" referrerpolicy="no-referrer" onclick="lb(${a.id},${i})" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.src.split('?')[0]}" src="${esc(s)}" alt="">`).join("")}</div>`:"";
  const ad=a.address?`<div class="addr">📍 <b>Dirección:</b> ${esc(a.address)} · <a class="lk" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.address)}" target="_blank" rel="noopener">Abrir en Google Maps ↗</a></div><iframe loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(a.address)}&z=15&output=embed"></iframe>`:"";
- return `<div class="card" id="c${a.id}">${gal}<div class="in">${a.is_new?'<div class="new">🆕 Nuevo</div>':""}<h2>${esc(name(a))}</h2><div class="facts">${chips}</div>${ad}<a class="lk" href="${esc(u)}" target="_blank" rel="noopener">Ver en Airbnb ↗</a></div></div>`}
+ return `<div class="card" id="c${a.id}">${gal}<div class="in">${a.is_new?'<div class="new">🆕 Nuevo</div>':""}<h2>${esc(name(a))}</h2><div class="facts">${chips}</div>${ad}<div class="vote" id="v${a.id}"></div><a class="lk" href="${esc(u)}" target="_blank" rel="noopener">Ver en Airbnb ↗</a></div></div>`}
+function paint(){apts.forEach(a=>{const m=bv[a.id],el=$("v"+a.id);if(el)el.innerHTML=`<button class="up ${m===1?"on":""}" onclick="vote(${a.id},1)"><b>⭐</b>Me gusta</button><button class="mid ${m===0?"on":""}" onclick="vote(${a.id},0)"><b>☆</b>Me da igual</button><button class="down ${m===-1?"on":""}" onclick="vote(${a.id},-1)"><b><span style="color:#d00">★</span>🙁</b>No me gusta</button>`})}
+async function vote(id,s){bv[id]=s;paint();
+ try{await fetch(SUPABASE_URL+"/rest/v1/votes?on_conflict=apartment_id,voter",{method:"POST",headers:{...HJ,Prefer:"resolution=merge-duplicates"},body:JSON.stringify({apartment_id:id,voter:ME,stars:s})})}catch(e){}}
 function lb(id,i){const L=IMGS[id]||[],s=$("lbs");s.innerHTML=L.map(x=>`<img referrerpolicy="no-referrer" src="${esc(x)}" alt="">`).join("");$("lb").style.display="block";document.body.style.overflow="hidden";s.scrollLeft=i*s.clientWidth}
 function lbClose(){$("lb").style.display="none";$("lbs").innerHTML="";document.body.style.overflow=""}
 function lbMove(d){const s=$("lbs");s.scrollBy({left:d*s.clientWidth,behavior:"smooth"})}
@@ -80,6 +91,7 @@ async function drawMap(){
   pts.push([c.lat,c.lng]);if(pts.length==1)map.setView(pts[0],14);else map.fitBounds(pts,{padding:[40,40],maxZoom:15})}
  if(miss.length)$("mapmsg").textContent="Sin ubicación: "+miss.join(", ")}
 async function init(){try{const r=await fetch(SUPABASE_URL+"/rest/v1/apartments?order=id",{headers:H});apts=await r.json();
- $("list").innerHTML=apts.length?apts.map(card).join(""):"<p>Todavía no hay apartamentos.</p>";drawMap()}catch(e){$("list").textContent="No se pudo cargar."}}
+ const vr=await fetch(SUPABASE_URL+"/rest/v1/votes?voter=eq."+ME,{headers:H});const vs=await vr.json();if(Array.isArray(vs))vs.forEach(x=>bv[x.apartment_id]=x.stars);
+ $("list").innerHTML=apts.length?apts.map(card).join(""):"<p>Todavía no hay apartamentos.</p>";paint();drawMap()}catch(e){$("list").textContent="No se pudo cargar."}}
 init();
 </script></body></html>
