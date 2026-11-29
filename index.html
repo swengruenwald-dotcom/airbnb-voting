@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <title>¿Dónde nos quedamos con papá?</title>
 <style>
 body{font-family:system-ui,sans-serif;margin:0;background:#fff7e6;color:#222;font-size:18px}
@@ -72,7 +73,7 @@ function card(a){
  const imgs=(a.images||"").split(/\s+/).filter(Boolean);
  const chips=`<span>🚪 ${esc(a.bedrooms)} dormitorios</span>`+(a.beds?`<span>🛏️ ${esc(a.beds)} camas</span>`:"")+(a.baths?`<span>🛁 ${esc(a.baths)} baños</span>`:"")+(a.parking=="yes"?`<span>🚗 estacionamiento</span>`:a.parking=="no"?`<span>🚫 sin estacionamiento</span>`:"");
  const badge=a.is_new?'<div class="new">🆕 ¡Nuevo!</div>':"";
- const top=imgs.length?`<div class="gal">${imgs.map(s=>`<img loading="lazy" src="${esc(big(s))}" alt="">`).join("")}</div><div class="ttl">${badge}<h2>${esc(name(a))}</h2><a class="lk" href="${esc(u)}" target="_blank" rel="noopener">Ver en Airbnb ↗</a></div>`:`<div class="embed">${badge}<div class="airbnb-embed-frame" data-id="${id}" data-view="home" data-hide-price="true" style="width:100%;max-width:450px;height:300px;margin:auto"><a href="${u}">Ver en Airbnb</a></div></div>`;
+ const top=imgs.length?`<div class="gal">${imgs.map(s=>`<img loading="lazy" referrerpolicy="no-referrer" src="${esc(big(s))}" alt="">`).join("")}</div><div class="ttl">${badge}<h2>${esc(name(a))}</h2><a class="lk" href="${esc(u)}" target="_blank" rel="noopener">Ver en Airbnb ↗</a></div>`:`<div class="embed">${badge}<div class="airbnb-embed-frame" data-id="${id}" data-view="home" data-hide-price="true" style="width:100%;max-width:450px;height:300px;margin:auto"><a href="${u}">Ver en Airbnb</a></div></div>`;
  return `<div class="card">${top}
  ${a.address?`<iframe loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(a.address)}&z=15&output=embed"></iframe>`:""}
  <div class="in"><div class="facts">${chips}</div>
