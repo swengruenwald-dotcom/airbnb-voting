@@ -3,6 +3,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Admin – Apartments</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 body{font-family:system-ui,sans-serif;margin:0;background:#f5f5f7;color:#222}
 main{max-width:640px;margin:auto;padding:14px}
@@ -15,6 +17,7 @@ button:disabled{opacity:.5}
 .card{background:#fff;border-radius:12px;padding:12px;margin:10px 0}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .row button{padding:8px 10px;font-size:14px;background:#eee}
+.row button.big{padding:12px;font-size:16px;background:#222;color:#fff;flex:1}
 .row a.ab{padding:8px 10px;font-size:14px;background:#ff385c;color:#fff;border-radius:10px;text-decoration:none;display:inline-block}
 .card b a{color:#222}
 .del{background:#fdd!important;color:#900}
@@ -25,12 +28,18 @@ button:disabled{opacity:.5}
 #msg.info{background:#e8f0fe;color:#1a3d8f;padding:12px;font-weight:400}
 small{color:#666}
 .lb{display:block;font-size:13px;font-weight:700;color:#555;margin-top:10px}
-#ed{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#0008;align-items:center;justify-content:center;padding:12px;z-index:9}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:14px;margin:8px 0}
+td,th{padding:8px 6px;border-bottom:1px solid #eee;text-align:left}
+td.c,th.c{text-align:center}
+#ed{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:#0008;align-items:center;justify-content:center;padding:12px;z-index:9999}
 #ed>div{background:#fff;border-radius:12px;padding:14px;width:100%;max-width:600px}
 </style></head><body><main>
 <h1>🔗 Persönliche Links</h1>
 <small>Jede Person bekommt ihren eigenen Link (Antippen markiert ihn zum Kopieren):</small>
 <div id="lk"></div>
+<div class="row"><button class="big" onclick="tg('res')">📊 Ergebnisse</button><button class="big" onclick="tg('mp')">🗺️ Karte</button></div>
+<div id="res" hidden></div>
+<div id="mp" hidden><div id="map" style="height:60vh;border-radius:12px;margin-top:10px"></div><small id="mapmsg"></small></div>
 <h1>♻️ Zurücksetzen pro Person</h1>
 <small>Stimmen löschen oder die Schlafwahl (allein / mit … / egal) zurücksetzen. Die Person wird danach neu gefragt.</small>
 <div id="rs"></div>
@@ -65,21 +74,62 @@ const H={apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,"Content-Type"
 const api=(p,o={})=>fetch(SUPABASE_URL+"/rest/v1/"+p,{headers:H,...o}).then(r=>r.status==204?null:r.json());
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let L=[],edId=0,edF="",msgT=0;
+const sleep=t=>new Promise(r=>setTimeout(r,t));
+let L=[],edId=0,edF="",msgT=0,M=null,LG=null,lastNom=0;
 function showMsg(t,k){const m=$("msg");m.textContent=t;m.className=k||"ok";clearTimeout(msgT);if(k!="info")msgT=setTimeout(()=>{m.textContent="";m.className=""},8000)}
 const base=location.origin+location.pathname.replace(/admin\/?(index\.html)?$/,"");
 const NAMES=["Amelia","Olivia","Swen"];
 const RS=[...NAMES,"Barbara"];
 $("lk").innerHTML=NAMES.map(n=>`<div class="card"><b>${n}</b><input readonly onclick="this.select()" value="${base}?u=${n.toLowerCase()}"></div>`).join("")+`<div class="card"><b>Barbara</b> <small>(sieht alles, kann ihre Meinung abgeben, zählt nicht für die Punkte)</small><input readonly onclick="this.select()" value="${base}barbara.html"></div>`;
 const chTxt=c=>!c?"noch nicht gewählt":c=="alone"?"allein":c=="any"?"egal":"mit "+c;
+const aname=a=>a.title||"Apartment "+String((String(a.url).match(/rooms\/(\d+)/)||[])[1]||"").slice(-4);
+const sg=n=>n>0?"+"+n:String(n);
+const face=x=>x==null?"?":x>0?"⭐":x<0?"🔴":"☆";
+const score=(V,id)=>V.filter(x=>x.apartment_id==id&&x.voter!="Barbara").reduce((s,x)=>s+x.stars,0);
+function tg(id){const el=$(id);el.hidden=!el.hidden;if(!el.hidden){if(id=="res")loadRes();else drawMap()}}
+async function loadRes(){try{const A=await api("apartments?order=id"),V=await api("votes"),P=await api("prefs");
+ const r=A.map(a=>({a,s:score(V,a.id)})).sort((x,y)=>y.s-x.s||x.a.bedrooms-y.a.bedrooms);
+ const f=(a,u)=>{const x=V.find(y=>y.apartment_id==a.id&&y.voter==u);return face(x?x.stars:null)};
+ const sleepRows=NAMES.map(n=>{const p=P.find(x=>x.voter==n);return `<tr><td>${n}</td><td>${esc(chTxt(p&&p.choice))}</td></tr>`}).join("");
+ $("res").innerHTML=`<h2>📊 Ergebnisse</h2><table><tr><th>Apartment</th><th class="c">Zi.</th>${NAMES.map(n=>`<th class="c">${n.slice(0,3)}</th>`).join("")}<th class="c">Bar.*</th><th class="c">Pkt</th></tr>${r.map(({a,s})=>`<tr><td>${esc(aname(a))}</td><td class="c">${esc(a.bedrooms)}</td>${NAMES.map(n=>`<td class="c">${f(a,n)}</td>`).join("")}<td class="c" style="opacity:.7">${f(a,"Barbara")}</td><td class="c"><b>${sg(s)}</b></td></tr>`).join("")||"<tr><td colspan=7>Noch keine Apartments.</td></tr>"}</table><small>⭐ +1 · ☆ 0 · 🔴 −1 · ? noch nicht abgestimmt. * Barbara zählt nicht für die Punkte.</small><h3>🛏️ Schlafwahl</h3><table><tr><th>Wer</th><th>Wahl</th></tr>${sleepRows}</table><div class="row"><button onclick="loadRes()">🔄 Aktualisieren</button></div>`}catch(e){$("res").textContent="Konnte nicht laden."}}
+const OA="23456789CFGHJMPQRVWX";
+function olcDecode(c){c=c.replace("+","");let lat=-90,lng=-180,res=20,last=20;for(let i=0;i<10&&i+1<c.length;i+=2){lat+=OA.indexOf(c[i])*res;lng+=OA.indexOf(c[i+1])*res;last=res;res/=20}return{lat:lat+last/2,lng:lng+last/2}}
+function olcPrefix(r){const la=r.lat+90,ln=r.lng+180,a1=Math.floor(la/20),b1=Math.floor(ln/20),a2=Math.floor(la-a1*20),b2=Math.floor(ln-b1*20);return OA[a1]+OA[b1]+OA[a2]+OA[b2]}
+async function nominatim(text){try{const w=Math.max(0,lastNom+1100-Date.now());lastNom=Date.now()+w;if(w)await sleep(w);
+ const r=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(text));const d=await r.json();
+ return d&&d[0]?{lat:+d[0].lat,lng:+d[0].lon}:null}catch(e){return null}}
+async function coords(a){const addr=(a.address||"").trim();if(!addr)return null;
+ const key="geo_"+addr;try{const c=JSON.parse(localStorage.getItem(key)||"null");if(c)return c}catch(e){}
+ let res=null,m;
+ if(m=addr.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/))res={lat:+m[1],lng:+m[2]};
+ else if(m=addr.match(/^([23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{2,3})\s*(.*)$/i)){
+  const code=m[1].toUpperCase(),rest=m[2],before=code.split("+")[0].length;
+  if(before==8)res=olcDecode(code);
+  else if(before>=4&&rest){const ref=await nominatim(rest);if(ref){const r=olcDecode(olcPrefix(ref)+code);if(r.lat-ref.lat>0.5)r.lat-=1;if(r.lat-ref.lat<-0.5)r.lat+=1;if(r.lng-ref.lng>0.5)r.lng-=1;if(r.lng-ref.lng<-0.5)r.lng+=1;res=r}}
+ }else res=await nominatim(addr);
+ if(res)localStorage.setItem(key,JSON.stringify(res));return res}
+async function drawMap(){
+ if(!window.L){$("mapmsg").textContent="Karte konnte nicht geladen werden.";return}
+ if(!M){M=L.map("map").setView([-33.0,-71.5],9);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap",referrerPolicy:"strict-origin-when-cross-origin"}).addTo(M);LG=L.layerGroup().addTo(M)}else LG.clearLayers();
+ setTimeout(()=>M.invalidateSize(),60);
+ $("mapmsg").textContent="Lade Positionen…";
+ const A=await api("apartments?order=id"),V=await api("votes");
+ const pts=[],miss=[];
+ for(const a of A){const c=await coords(a);if(!c){miss.push(aname(a));continue}
+  const s=score(V,a.id),u="https://www.airbnb.com/rooms/"+((String(a.url).match(/rooms\/(\d+)/)||[])[1]||"");
+  const mk=L.marker([c.lat,c.lng]).addTo(LG);
+  mk.bindTooltip(esc(aname(a)).slice(0,24)+" ("+sg(s)+")",{permanent:true,direction:"top"});
+  mk.bindPopup(`<b>${esc(aname(a))}</b><br>${esc(a.bedrooms)} Schlafzimmer · ${sg(s)} Punkte<br><a href="${u}" target="_blank" rel="noopener">Airbnb ↗</a>`);
+  pts.push([c.lat,c.lng]);if(pts.length==1)M.setView(pts[0],14);else M.fitBounds(pts,{padding:[40,40],maxZoom:15})}
+ $("mapmsg").textContent=miss.length?"Ohne Position: "+miss.join(", "):""}
 async function loadRs(){try{const v=await api("votes"),p=await api("prefs");
  $("rs").innerHTML=RS.map(n=>{const c=(Array.isArray(v)?v:[]).filter(x=>x.voter==n).length,pr=(Array.isArray(p)?p:[]).find(x=>x.voter==n),isB=n=="Barbara";
   return `<div class="card"><b>${n}</b><br><small>⭐ ${c} Stimmen${isB?" (zählen nicht für die Punkte)":" · 🛏️ Schlafwahl: "+esc(chTxt(pr&&pr.choice))}</small><div class="row"><button class="del" onclick="rsVotes('${n}')">Stimmen zurücksetzen</button>${isB?"":`<button class="del" onclick="rsPref('${n}')">Schlafwahl zurücksetzen</button>`}</div></div>`}).join("")}catch(e){$("rs").textContent="Konnte nicht laden."}}
 async function rm(path){const r=await fetch(SUPABASE_URL+"/rest/v1/"+path,{method:"DELETE",headers:{...H,Prefer:"return=representation"}});if(!r.ok)throw new Error(await r.text());return r.json()}
 async function rsVotes(n){if(!confirm("Alle Stimmen von "+n+" löschen?"))return;
- try{const d=await rm("votes?voter=eq."+n);showMsg("✅ "+d.length+" Stimmen von "+n+" gelöscht");loadRs()}catch(e){showMsg("❌ "+e.message,"err")}}
+ try{const d=await rm("votes?voter=eq."+n);showMsg("✅ "+d.length+" Stimmen von "+n+" gelöscht");loadRs();if(!$("res").hidden)loadRes()}catch(e){showMsg("❌ "+e.message,"err")}}
 async function rsPref(n){if(!confirm("Schlafwahl von "+n+" zurücksetzen? "+n+" wird danach neu gefragt."))return;
- try{await rm("prefs?voter=eq."+n);showMsg("✅ Schlafwahl von "+n+" zurückgesetzt");loadRs()}catch(e){showMsg("❌ "+e.message,"err")}}
+ try{await rm("prefs?voter=eq."+n);showMsg("✅ Schlafwahl von "+n+" zurückgesetzt");loadRs();if(!$("res").hidden)loadRes()}catch(e){showMsg("❌ "+e.message,"err")}}
 const pkTxt=v=>v=="yes"?"ja":v=="no"?"nein":"–";
 async function load(){L=await api("apartments?order=bedrooms,id");
  $("list").innerHTML=L.map(a=>`<div class="card"><b><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title||a.url)}</a></b> ${a.is_new?'<span class="tag">🆕 Nuevo</span>':""}<br><small>🚪 ${esc(a.bedrooms)} Schlafzimmer · 🛏️ ${esc(a.beds??"–")} Betten · 🛁 ${esc(a.baths??"–")} Bäder · 🚗 Parkplatz: ${pkTxt(a.parking)}<br>📍 Karte: ${esc(a.address||"–")} · 🖼️ ${(a.images||"").split(/\s+/).filter(Boolean).length} Fotos</small>
