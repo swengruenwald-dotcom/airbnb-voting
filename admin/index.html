@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin – Apartments</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f5f5f7;color:#222}
+main{max-width:640px;margin:auto;padding:14px}
+h1{font-size:22px}
+input,textarea,select{width:100%;box-sizing:border-box;padding:10px;margin:4px 0;font-size:16px}
+button{font-size:16px;padding:12px;border:0;border-radius:10px;cursor:pointer}
+.save{background:#222;color:#fff;width:100%;margin-top:8px}
+.card{background:#fff;border-radius:12px;padding:12px;margin:10px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.del{background:#fdd;color:#900}
+#msg{color:#070;min-height:22px}
+small{color:#666}
+</style></head><body><main>
+<h1>🔧 Admin: Apartment hinzufügen</h1>
+<small>Airbnb-Link ODER den Einbettungscode (Teilen → Einbetten) hier einfügen:</small>
+<textarea id="src" rows="4" placeholder="https://www.airbnb.com/rooms/123... oder <div class=&quot;airbnb-embed-frame&quot; ..."></textarea>
+<select id="n"><option value="2">2 Schlafzimmer</option><option value="3">3 Schlafzimmer</option></select>
+<input id="t" placeholder="Name (optional, z.B. Casa con piscina)">
+<input id="a" placeholder="Ort für die Karte (z.B. Concón, Valparaíso, Chile)">
+<input id="beds" type="number" placeholder="Betten (optional)">
+<input id="ba" type="number" step="0.5" placeholder="Bäder (optional)">
+<button class="save" onclick="add()">Speichern</button>
+<div id="msg"></div>
+<h2>Vorhandene Apartments</h2>
+<div id="list"></div>
+</main>
+<script>
+const SUPABASE_URL="https://qkylkuwqemgakypfmoxe.supabase.co";
+const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFreWxrdXdxZW1nYWt5cGZtb3hlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MjE3MjUsImV4cCI6MjExMTQ5NzcyNX0.ulhzg-KucSJhgKQ4euF5YUaaXq9na9iXZFpi3xlgcKM";
+const H={apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,"Content-Type":"application/json"};
+const api=(p,o={})=>fetch(SUPABASE_URL+"/rest/v1/"+p,{headers:H,...o}).then(r=>r.status==204?null:r.json());
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function load(){const l=await api("apartments?order=bedrooms,id");
+ $("list").innerHTML=l.map(a=>`<div class="card"><span><b>${esc(a.title||a.url)}</b><br>${esc(a.bedrooms)} Schlafzimmer</span><button class="del" onclick="del(${a.id})">Löschen</button></div>`).join("")||"<p>Noch keine.</p>"}
+async function add(){
+ const s=$("src").value,m=s.match(/rooms\/(\d+)/)||s.match(/data-id="(\d+)"/);
+ if(!m)return alert("Keine Airbnb-ID gefunden. Bitte Link oder Einbettungscode einfügen.");
+ const a={title:$("t").value||null,url:"https://www.airbnb.com/rooms/"+m[1],bedrooms:+$("n").value,beds:+$("beds").value||null,baths:+$("ba").value||null,address:$("a").value||null,images:""};
+ await api("apartments",{method:"POST",body:JSON.stringify(a)});
+ document.querySelectorAll("input,textarea").forEach(x=>x.value="");
+ $("msg").textContent="✅ Gespeichert";load()}
+async function del(id){if(confirm("Wirklich löschen?")){await api("apartments?id=eq."+id,{method:"DELETE"});load()}}
+load();
+</script></body></html>
