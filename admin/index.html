@@ -69,11 +69,12 @@ let L=[],edId=0,edF="",msgT=0;
 function showMsg(t,k){const m=$("msg");m.textContent=t;m.className=k||"ok";clearTimeout(msgT);if(k!="info")msgT=setTimeout(()=>{m.textContent="";m.className=""},8000)}
 const base=location.origin+location.pathname.replace(/admin\/?(index\.html)?$/,"");
 const NAMES=["Amelia","Olivia","Swen"];
-$("lk").innerHTML=NAMES.map(n=>`<div class="card"><b>${n}</b><input readonly onclick="this.select()" value="${base}?u=${n.toLowerCase()}"></div>`).join("");
+const RS=[...NAMES,"Barbara"];
+$("lk").innerHTML=NAMES.map(n=>`<div class="card"><b>${n}</b><input readonly onclick="this.select()" value="${base}?u=${n.toLowerCase()}"></div>`).join("")+`<div class="card"><b>Barbara</b> <small>(sieht alles, kann ihre Meinung abgeben, zählt nicht für die Punkte)</small><input readonly onclick="this.select()" value="${base}barbara.html"></div>`;
 const chTxt=c=>!c?"noch nicht gewählt":c=="alone"?"allein":c=="any"?"egal":"mit "+c;
 async function loadRs(){try{const v=await api("votes"),p=await api("prefs");
- $("rs").innerHTML=NAMES.map(n=>{const c=(Array.isArray(v)?v:[]).filter(x=>x.voter==n).length,pr=(Array.isArray(p)?p:[]).find(x=>x.voter==n);
-  return `<div class="card"><b>${n}</b><br><small>⭐ ${c} Stimmen · 🛏️ Schlafwahl: ${esc(chTxt(pr&&pr.choice))}</small><div class="row"><button class="del" onclick="rsVotes('${n}')">Stimmen zurücksetzen</button><button class="del" onclick="rsPref('${n}')">Schlafwahl zurücksetzen</button></div></div>`}).join("")}catch(e){$("rs").textContent="Konnte nicht laden."}}
+ $("rs").innerHTML=RS.map(n=>{const c=(Array.isArray(v)?v:[]).filter(x=>x.voter==n).length,pr=(Array.isArray(p)?p:[]).find(x=>x.voter==n),isB=n=="Barbara";
+  return `<div class="card"><b>${n}</b><br><small>⭐ ${c} Stimmen${isB?" (zählen nicht für die Punkte)":" · 🛏️ Schlafwahl: "+esc(chTxt(pr&&pr.choice))}</small><div class="row"><button class="del" onclick="rsVotes('${n}')">Stimmen zurücksetzen</button>${isB?"":`<button class="del" onclick="rsPref('${n}')">Schlafwahl zurücksetzen</button>`}</div></div>`}).join("")}catch(e){$("rs").textContent="Konnte nicht laden."}}
 async function rm(path){const r=await fetch(SUPABASE_URL+"/rest/v1/"+path,{method:"DELETE",headers:{...H,Prefer:"return=representation"}});if(!r.ok)throw new Error(await r.text());return r.json()}
 async function rsVotes(n){if(!confirm("Alle Stimmen von "+n+" löschen?"))return;
  try{const d=await rm("votes?voter=eq."+n);showMsg("✅ "+d.length+" Stimmen von "+n+" gelöscht");loadRs()}catch(e){showMsg("❌ "+e.message,"err")}}
