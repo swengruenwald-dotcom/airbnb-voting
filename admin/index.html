@@ -15,6 +15,8 @@ button:disabled{opacity:.5}
 .card{background:#fff;border-radius:12px;padding:12px;margin:10px 0}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .row button{padding:8px 10px;font-size:14px;background:#eee}
+.row a.ab{padding:8px 10px;font-size:14px;background:#ff385c;color:#fff;border-radius:10px;text-decoration:none;display:inline-block}
+.card b a{color:#222}
 .del{background:#fdd!important;color:#900}
 .tag{background:#22a559;color:#fff;border-radius:8px;padding:2px 8px;font-size:13px}
 #msg{margin:10px 0;padding:0;border-radius:10px;font-weight:700}
@@ -66,8 +68,8 @@ const base=location.origin+location.pathname.replace(/admin\/?(index\.html)?$/,"
 $("lk").innerHTML=["Amelia","Olivia","Swen"].map(n=>`<div class="card"><b>${n}</b><input readonly onclick="this.select()" value="${base}?u=${n.toLowerCase()}"></div>`).join("");
 const pkTxt=v=>v=="yes"?"ja":v=="no"?"nein":"–";
 async function load(){L=await api("apartments?order=bedrooms,id");
- $("list").innerHTML=L.map(a=>`<div class="card"><b>${esc(a.title||a.url)}</b> ${a.is_new?'<span class="tag">🆕 Nuevo</span>':""}<br><small>🚪 ${esc(a.bedrooms)} Schlafzimmer · 🛏️ ${esc(a.beds??"–")} Betten · 🛁 ${esc(a.baths??"–")} Bäder · 🚗 Parkplatz: ${pkTxt(a.parking)}<br>📍 Karte: ${esc(a.address||"–")} · 🖼️ ${(a.images||"").split(/\s+/).filter(Boolean).length} Fotos</small>
- <div class="row"><select style="width:auto" onchange="setBed(${a.id},this.value)"><option value="2" ${a.bedrooms==2?"selected":""}>2 Schlafzimmer</option><option value="3" ${a.bedrooms==3?"selected":""}>3 Schlafzimmer</option></select>
+ $("list").innerHTML=L.map(a=>`<div class="card"><b><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title||a.url)}</a></b> ${a.is_new?'<span class="tag">🆕 Nuevo</span>':""}<br><small>🚪 ${esc(a.bedrooms)} Schlafzimmer · 🛏️ ${esc(a.beds??"–")} Betten · 🛁 ${esc(a.baths??"–")} Bäder · 🚗 Parkplatz: ${pkTxt(a.parking)}<br>📍 Karte: ${esc(a.address||"–")} · 🖼️ ${(a.images||"").split(/\s+/).filter(Boolean).length} Fotos</small>
+ <div class="row"><a class="ab" href="${esc(a.url)}" target="_blank" rel="noopener">🔗 Airbnb ↗</a><select style="width:auto" onchange="setBed(${a.id},this.value)"><option value="2" ${a.bedrooms==2?"selected":""}>2 Schlafzimmer</option><option value="3" ${a.bedrooms==3?"selected":""}>3 Schlafzimmer</option></select>
  <select style="width:auto" onchange="setPk(${a.id},this.value)"><option value="" ${!a.parking?"selected":""}>Parkplatz: unbekannt</option><option value="yes" ${a.parking=="yes"?"selected":""}>Parkplatz: ja</option><option value="no" ${a.parking=="no"?"selected":""}>Parkplatz: nein</option></select>
  <button onclick="edit(${a.id},'address')">📍 Karte</button><button onclick="edit(${a.id},'images')">🖼️ Fotos</button><button class="del" onclick="del(${a.id})">Löschen</button></div></div>`).join("")||"<p>Noch keine.</p>"}
 const patch=(id,o)=>api("apartments?id=eq."+id,{method:"PATCH",body:JSON.stringify(o)});
