@@ -38,6 +38,8 @@ small{color:#666}
 <input id="beds" type="number" placeholder="z.B. 4">
 <label class="lb">Anzahl Bäder (optional)</label>
 <input id="ba" type="number" step="0.5" placeholder="z.B. 2">
+<label class="lb">Parkplatz</label>
+<select id="pk"><option value="">unbekannt</option><option value="yes">ja</option><option value="no">nein</option></select>
 <label class="lb">Fotos (optional, eine URL pro Zeile)</label>
 <textarea id="i" rows="5" placeholder="https://a0.muscache.com/..."></textarea>
 <button class="save" onclick="add()">Speichern (wird als 🆕 Nuevo markiert)</button>
@@ -57,12 +59,15 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let L=[],edId=0,edF="";
 const base=location.origin+location.pathname.replace(/admin\/?(index\.html)?$/,"");
 $("lk").innerHTML=["Amelia","Olivia","Swen"].map(n=>`<div class="card"><b>${n}</b><input readonly onclick="this.select()" value="${base}?u=${n.toLowerCase()}"></div>`).join("");
+const pkTxt=v=>v=="yes"?"ja":v=="no"?"nein":"–";
 async function load(){L=await api("apartments?order=bedrooms,id");
- $("list").innerHTML=L.map(a=>`<div class="card"><b>${esc(a.title||a.url)}</b> ${a.is_new?'<span class="tag">🆕 Nuevo</span>':""}<br><small>🚪 ${esc(a.bedrooms)} Schlafzimmer · 🛏️ ${esc(a.beds??"–")} Betten · 🛁 ${esc(a.baths??"–")} Bäder<br>📍 Karte: ${esc(a.address||"–")} · 🖼️ ${(a.images||"").split(/\s+/).filter(Boolean).length} Fotos</small>
+ $("list").innerHTML=L.map(a=>`<div class="card"><b>${esc(a.title||a.url)}</b> ${a.is_new?'<span class="tag">🆕 Nuevo</span>':""}<br><small>🚪 ${esc(a.bedrooms)} Schlafzimmer · 🛏️ ${esc(a.beds??"–")} Betten · 🛁 ${esc(a.baths??"–")} Bäder · 🚗 Parkplatz: ${pkTxt(a.parking)}<br>📍 Karte: ${esc(a.address||"–")} · 🖼️ ${(a.images||"").split(/\s+/).filter(Boolean).length} Fotos</small>
  <div class="row"><select style="width:auto" onchange="setBed(${a.id},this.value)"><option value="2" ${a.bedrooms==2?"selected":""}>2 Schlafzimmer</option><option value="3" ${a.bedrooms==3?"selected":""}>3 Schlafzimmer</option></select>
+ <select style="width:auto" onchange="setPk(${a.id},this.value)"><option value="" ${!a.parking?"selected":""}>Parkplatz: unbekannt</option><option value="yes" ${a.parking=="yes"?"selected":""}>Parkplatz: ja</option><option value="no" ${a.parking=="no"?"selected":""}>Parkplatz: nein</option></select>
  <button onclick="edit(${a.id},'address')">📍 Karte</button><button onclick="edit(${a.id},'images')">🖼️ Fotos</button><button class="del" onclick="del(${a.id})">Löschen</button></div></div>`).join("")||"<p>Noch keine.</p>"}
 const patch=(id,o)=>api("apartments?id=eq."+id,{method:"PATCH",body:JSON.stringify(o)});
 async function setBed(id,v){await patch(id,{bedrooms:+v});$("msg").textContent="✅ Schlafzimmer geändert";load()}
+async function setPk(id,v){await patch(id,{parking:v||null});$("msg").textContent="✅ Parkplatz geändert";load()}
 function edit(id,f){const a=L.find(x=>x.id==id);edId=id;edF=f;
  $("edT").textContent=f=="images"?"🖼️ Foto-URLs, eine pro Zeile (leer = keine Fotos, dann erscheint die Airbnb-Vorschau)":"📍 Adresse oder Plus Code für die Karte (z.B. 3F92+HC Concón, Chile)";
  $("edV").rows=f=="images"?12:3;$("edV").value=(a[f]||"").trim().split(/\s+/).join(f=="images"?"\n":" ");$("ed").style.display="flex"}
@@ -78,9 +83,9 @@ $("src").addEventListener("input",()=>{const s=$("src").value,g=(r)=>{const m=s.
 async function add(){
  const s=$("src").value,m=s.match(/rooms\/(\d+)/)||s.match(/data-id="(\d+)"/);
  if(!m)return alert("Keine Airbnb-ID gefunden. Bitte Link oder Einbettungscode einfügen.");
- const a={title:$("t").value||null,url:"https://www.airbnb.com/rooms/"+m[1],bedrooms:+$("n").value,beds:+$("beds").value||null,baths:+$("ba").value||null,address:$("a").value||null,images:$("i").value.trim().split(/\s+/).filter(Boolean).join("\n"),is_new:true};
+ const a={title:$("t").value||null,url:"https://www.airbnb.com/rooms/"+m[1],bedrooms:+$("n").value,beds:+$("beds").value||null,baths:+$("ba").value||null,parking:$("pk").value||null,address:$("a").value||null,images:$("i").value.trim().split(/\s+/).filter(Boolean).join("\n"),is_new:true};
  await api("apartments",{method:"POST",body:JSON.stringify(a)});
- document.querySelectorAll("main input:not([readonly]),main textarea").forEach(x=>x.value="");
+ document.querySelectorAll("main input:not([readonly]),main textarea").forEach(x=>x.value="");$("pk").value="";
  $("msg").textContent="✅ Gespeichert";load()}
 async function del(id){if(confirm("Wirklich löschen? Die Stimmen gehen auch weg.")){await api("apartments?id=eq."+id,{method:"DELETE"});load()}}
 async function setStart(){if(confirm("Alle aktuellen Apartments als Startauswahl festlegen? Das Nuevo-Etikett verschwindet.")){await api("apartments?is_new=eq.true",{method:"PATCH",body:JSON.stringify({is_new:false})});$("msg").textContent="✅ Startauswahl festgelegt";load()}}
