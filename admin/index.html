@@ -31,6 +31,10 @@ small{color:#666}
 <h1>🔗 Persönliche Links</h1>
 <small>Jede Person bekommt ihren eigenen Link (Antippen markiert ihn zum Kopieren):</small>
 <div id="lk"></div>
+<h1>♻️ Zurücksetzen pro Person</h1>
+<small>Stimmen löschen oder die Schlafwahl (allein / mit … / egal) zurücksetzen. Die Person wird danach neu gefragt.</small>
+<div id="rs"></div>
+<div id="msg"></div>
 <h1>🔧 Apartment hinzufügen</h1>
 <label class="lb">Airbnb-Link ODER Einbettungscode (Teilen → Einbetten)</label>
 <textarea id="src" rows="4" placeholder="https://www.airbnb.com/rooms/123... oder <div class=&quot;airbnb-embed-frame&quot; ..."></textarea>
@@ -49,7 +53,6 @@ small{color:#666}
 <label class="lb">Fotos (optional, eine URL pro Zeile)</label>
 <textarea id="i" rows="5" placeholder="https://a0.muscache.com/..."></textarea>
 <button class="save" id="sb" onclick="add()">Speichern (wird als 🆕 Nuevo markiert)</button>
-<div id="msg"></div>
 <h2>Vorhandene Apartments</h2>
 <button class="start" onclick="setStart()">✅ Aktuelle Auswahl als Startauswahl festlegen (entfernt alle 🆕)</button>
 <div id="list"></div>
@@ -65,7 +68,17 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let L=[],edId=0,edF="",msgT=0;
 function showMsg(t,k){const m=$("msg");m.textContent=t;m.className=k||"ok";clearTimeout(msgT);if(k!="info")msgT=setTimeout(()=>{m.textContent="";m.className=""},8000)}
 const base=location.origin+location.pathname.replace(/admin\/?(index\.html)?$/,"");
-$("lk").innerHTML=["Amelia","Olivia","Swen"].map(n=>`<div class="card"><b>${n}</b><input readonly onclick="this.select()" value="${base}?u=${n.toLowerCase()}"></div>`).join("");
+const NAMES=["Amelia","Olivia","Swen"];
+$("lk").innerHTML=NAMES.map(n=>`<div class="card"><b>${n}</b><input readonly onclick="this.select()" value="${base}?u=${n.toLowerCase()}"></div>`).join("");
+const chTxt=c=>!c?"noch nicht gewählt":c=="alone"?"allein":c=="any"?"egal":"mit "+c;
+async function loadRs(){try{const v=await api("votes"),p=await api("prefs");
+ $("rs").innerHTML=NAMES.map(n=>{const c=(Array.isArray(v)?v:[]).filter(x=>x.voter==n).length,pr=(Array.isArray(p)?p:[]).find(x=>x.voter==n);
+  return `<div class="card"><b>${n}</b><br><small>⭐ ${c} Stimmen · 🛏️ Schlafwahl: ${esc(chTxt(pr&&pr.choice))}</small><div class="row"><button class="del" onclick="rsVotes('${n}')">Stimmen zurücksetzen</button><button class="del" onclick="rsPref('${n}')">Schlafwahl zurücksetzen</button></div></div>`}).join("")}catch(e){$("rs").textContent="Konnte nicht laden."}}
+async function rm(path){const r=await fetch(SUPABASE_URL+"/rest/v1/"+path,{method:"DELETE",headers:{...H,Prefer:"return=representation"}});if(!r.ok)throw new Error(await r.text());return r.json()}
+async function rsVotes(n){if(!confirm("Alle Stimmen von "+n+" löschen?"))return;
+ try{const d=await rm("votes?voter=eq."+n);showMsg("✅ "+d.length+" Stimmen von "+n+" gelöscht");loadRs()}catch(e){showMsg("❌ "+e.message,"err")}}
+async function rsPref(n){if(!confirm("Schlafwahl von "+n+" zurücksetzen? "+n+" wird danach neu gefragt."))return;
+ try{await rm("prefs?voter=eq."+n);showMsg("✅ Schlafwahl von "+n+" zurückgesetzt");loadRs()}catch(e){showMsg("❌ "+e.message,"err")}}
 const pkTxt=v=>v=="yes"?"ja":v=="no"?"nein":"–";
 async function load(){L=await api("apartments?order=bedrooms,id");
  $("list").innerHTML=L.map(a=>`<div class="card"><b><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title||a.url)}</a></b> ${a.is_new?'<span class="tag">🆕 Nuevo</span>':""}<br><small>🚪 ${esc(a.bedrooms)} Schlafzimmer · 🛏️ ${esc(a.beds??"–")} Betten · 🛁 ${esc(a.baths??"–")} Bäder · 🚗 Parkplatz: ${pkTxt(a.parking)}<br>📍 Karte: ${esc(a.address||"–")} · 🖼️ ${(a.images||"").split(/\s+/).filter(Boolean).length} Fotos</small>
@@ -101,7 +114,7 @@ async function add(){
   $("msg").scrollIntoView({behavior:"smooth",block:"center"});
  }catch(e){showMsg("❌ Nicht gespeichert: "+e.message,"err")}
  b.disabled=false}
-async function del(id){if(confirm("Wirklich löschen? Die Stimmen gehen auch weg.")){await api("apartments?id=eq."+id,{method:"DELETE"});showMsg("✅ Gelöscht");load()}}
+async function del(id){if(confirm("Wirklich löschen? Die Stimmen gehen auch weg.")){await api("apartments?id=eq."+id,{method:"DELETE"});showMsg("✅ Gelöscht");load();loadRs()}}
 async function setStart(){if(confirm("Alle aktuellen Apartments als Startauswahl festlegen? Das Nuevo-Etikett verschwindet.")){await api("apartments?is_new=eq.true",{method:"PATCH",body:JSON.stringify({is_new:false})});showMsg("✅ Startauswahl festgelegt");load()}}
-load();
+load();loadRs();
 </script></body></html>
