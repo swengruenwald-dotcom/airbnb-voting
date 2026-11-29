@@ -3,10 +3,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>¿Dónde nos quedamos con papá?</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 body{font-family:system-ui,sans-serif;margin:0;background:#fff7e6;color:#222;font-size:18px}
-header{background:#ff385c;color:#fff;padding:12px 90px 12px 12px;text-align:center;position:relative}
-.hb{position:absolute;right:8px;top:10px;background:#fff;color:#ff385c;border:0;border-radius:12px;padding:8px 10px;font-size:14px;font-weight:700}
+header{background:#ff385c;color:#fff;padding:12px;text-align:center}
+.hbs{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.hbs button{background:#fff;color:#ff385c;border:0;border-radius:12px;padding:8px 14px;font-size:15px;font-weight:700}
 h1{font-size:20px;margin:0}
 .sub{font-size:15px;margin-top:4px}
 main{max-width:720px;margin:auto;padding:12px 12px 100px}
@@ -47,7 +50,7 @@ a.lk{font-size:15px;color:#ff385c;font-weight:700}
 .vote .mid.on{border-color:#888;background:#eee}
 .vote .down.on{border-color:#d00;background:#ffe0e0}
 .res{font-size:14px;color:#444}
-.nav{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px;display:flex;gap:8px;box-shadow:0 -2px 8px #0002}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px;display:flex;gap:8px;box-shadow:0 -2px 8px #0002;z-index:5}
 .nav button{flex:1;font-size:18px;padding:16px;border:0;border-radius:14px;background:#ff385c;color:#fff}
 .nav button.g{background:#ddd;color:#222;flex:.5}
 table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:15px}
@@ -61,7 +64,7 @@ td a{color:#ff385c;font-weight:700}
 #lb .ar{position:absolute;top:50%;z-index:2;font-size:34px;background:#0008;color:#fff;border:0;border-radius:50%;width:48px;height:48px;margin-top:-24px}
 #lbn{position:absolute;top:20px;left:14px;color:#fff;z-index:2;font-size:16px}
 </style></head><body>
-<header><h1>🏡 ¿Dónde nos quedamos con papá?</h1><div class="sub" id="sub"></div><button class="hb" id="hb" onclick="ov()" style="display:none">📊 Estado</button></header>
+<header><h1>🏡 ¿Dónde nos quedamos con papá?</h1><div class="sub" id="sub"></div><div class="hbs" id="hbs" style="display:none"><button onclick="ov()">📊 Estado</button><button onclick="go('map')">🗺️ Mapa</button></div></header>
 <main id="main"></main>
 <div class="nav" id="nav"></div>
 <div id="lb"><div id="lbn"></div><button class="x" onclick="lbClose()">✕</button><button class="ar" style="left:8px" onclick="lbMove(-1)">‹</button><button class="ar" style="right:8px" onclick="lbMove(1)">›</button><div id="lbs"></div></div>
@@ -74,12 +77,13 @@ const q=(new URLSearchParams(location.search).get("u")||"").toLowerCase();
 let me=P[q]||localStorage.getItem("me")||"";
 if(!USERS.includes(me))me="";
 if(P[q])localStorage.setItem("me",me);
-let step="w1",apts=[],votes=[],prefs=[],sig="";
+let step="w1",apts=[],votes=[],prefs=[],sig="",mapTok=0,lastNom=0;
 const IMGS={};
 const H={apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,"Content-Type":"application/json"};
 const api=(p,o={})=>fetch(SUPABASE_URL+"/rest/v1/"+p,{headers:H,...o}).then(r=>r.status==204?null:r.json());
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=id=>document.getElementById(id);
+const sleep=t=>new Promise(r=>setTimeout(r,t));
 const rid=a=>(String(a.url).match(/rooms\/(\d+)/)||[])[1]||"";
 const name=a=>a.title||"Apartamento "+rid(a).slice(-4);
 const pref=()=>{const m=prefs.find(x=>x.voter==me);return m?m.choice:(localStorage.getItem("pref_"+me)||"")};
@@ -97,6 +101,35 @@ const sum=id=>votes.filter(x=>x.apartment_id==id).reduce((s,x)=>s+x.stars,0);
 const sg=n=>n>0?"+"+n:String(n);
 function face(x){return x==null?"?":x>0?"⭐":x<0?"🔴":"☆"}
 const vf=(a,u)=>{const x=votes.find(y=>y.apartment_id==a.id&&y.voter==u);return face(x?x.stars:null)};
+const OA="23456789CFGHJMPQRVWX";
+function olcDecode(c){c=c.replace("+","");let lat=-90,lng=-180,res=20,last=20;for(let i=0;i<10&&i+1<c.length;i+=2){lat+=OA.indexOf(c[i])*res;lng+=OA.indexOf(c[i+1])*res;last=res;res/=20}return{lat:lat+last/2,lng:lng+last/2}}
+function olcPrefix(r){const la=r.lat+90,ln=r.lng+180,a1=Math.floor(la/20),b1=Math.floor(ln/20),a2=Math.floor(la-a1*20),b2=Math.floor(ln-b1*20);return OA[a1]+OA[b1]+OA[a2]+OA[b2]}
+async function nominatim(text){try{const w=Math.max(0,lastNom+1100-Date.now());lastNom=Date.now()+w;if(w)await sleep(w);
+ const r=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(text));const d=await r.json();
+ return d&&d[0]?{lat:+d[0].lat,lng:+d[0].lon}:null}catch(e){return null}}
+async function coords(a){const addr=(a.address||"").trim();if(!addr)return null;
+ const key="geo_"+addr;try{const c=JSON.parse(localStorage.getItem(key)||"null");if(c)return c}catch(e){}
+ let res=null,m;
+ if(m=addr.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/))res={lat:+m[1],lng:+m[2]};
+ else if(m=addr.match(/^([23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{2,3})\s*(.*)$/i)){
+  const code=m[1].toUpperCase(),rest=m[2],before=code.split("+")[0].length;
+  if(before==8)res=olcDecode(code);
+  else if(before>=4&&rest){const ref=await nominatim(rest);if(ref){const r=olcDecode(olcPrefix(ref)+code);if(r.lat-ref.lat>0.5)r.lat-=1;if(r.lat-ref.lat<-0.5)r.lat+=1;if(r.lng-ref.lng>0.5)r.lng-=1;if(r.lng-ref.lng<-0.5)r.lng+=1;res=r}}
+ }else res=await nominatim(addr);
+ if(res)localStorage.setItem(key,JSON.stringify(res));return res}
+async function drawMap(){const tok=++mapTok;const el=$("map");if(!el)return;
+ if(!window.L){el.innerHTML="<p style='padding:12px'>No se pudo cargar el mapa.</p>";return}
+ const map=L.map(el).setView([-33.0,-71.5],9);
+ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap",referrerPolicy:"strict-origin-when-cross-origin"}).addTo(map);
+ const pts=[],miss=[];
+ for(const a of apts){const c=await coords(a);if(tok!=mapTok)return;
+  if(!c){miss.push(name(a));continue}
+  const mk=L.marker([c.lat,c.lng]).addTo(map);
+  mk.bindTooltip(String(name(a)).slice(0,24),{permanent:true,direction:"top"});
+  mk.on("click",()=>jump(a.id));
+  pts.push([c.lat,c.lng]);
+  if(pts.length==1)map.setView(pts[0],14);else map.fitBounds(pts,{padding:[40,40],maxZoom:15})}
+ const mm=$("mapmsg");if(mm&&miss.length)mm.textContent="Sin ubicación: "+miss.join(", ")}
 function tgl(id){const el=$(id);if(!el)return;el.hidden=!el.hidden;if(!el.hidden){const f=el.querySelector("iframe[data-src]");if(f&&!f.getAttribute("src"))f.src=f.dataset.src}}
 function card(a,alone){
  const id=rid(a),u="https://www.airbnb.com/rooms/"+id+"?adults=1&s=66&source=embed_widget";
@@ -126,8 +159,9 @@ function ov(){go("ov")}
 function jump(id){step="list";render();const el=$("c"+id);if(el)el.scrollIntoView()}
 function render(){
  const nav=$("nav"),main=$("main");
- $("hb").style.display=step=="list"?"block":"none";
- $("sub").textContent=step=="ov"?"Estado de la votación":(me&&step!="w1"&&step!="who")?`Hola ${me}`:"";
+ mapTok++;
+ $("hbs").style.display=(step=="list"||step=="map"||step=="ov")?"flex":"none";
+ $("sub").textContent=step=="ov"?"Estado de la votación":step=="map"?"Mapa":(me&&step!="w1"&&step!="who")?`Hola ${me}`:"";
  if(step=="w1"){
   main.innerHTML=`<div class="box"><h2>👋 ¡Hola${me?" "+me:""}!</h2>
   <p>Vamos a elegir <b>juntos</b> el apartamento de este año con papá. 🌴</p>
@@ -149,6 +183,10 @@ function render(){
  if(step=="pref"){
   main.innerHTML=`<h2>🛏️ ¿Con quién quieres dormir?</h2><p>Esto nos dice cuántos dormitorios necesitamos.</p>${options().map(o=>`<button class="opt ${pref()==o.v?"on":""}" onclick="setPref('${o.v}')"><span class="ic2">${o.ic}</span><span>${o.t}</span></button>`).join("")}`;
   nav.innerHTML=`<button class="g" onclick="go('w2')">← Atrás</button>${pref()?`<button onclick="go('list')">Siguiente →</button>`:""}`;return}
+ if(step=="map"){
+  main.innerHTML=`<h2>🗺️ Mapa</h2><p style="font-size:15px">Toca un pin para abrir el apartamento.</p><div id="map" style="height:65vh;border-radius:14px"></div><p id="mapmsg" style="font-size:14px;color:#777"></p>`;
+  nav.innerHTML=`<button class="g" onclick="go('list')">← Volver a la lista</button><button onclick="ov()">Ver estado →</button>`;
+  drawMap();return}
  if(step=="list"){const nA=n1(),nB=nA==2?3:2,alone=pref()=="alone",gA=apts.filter(a=>a.bedrooms==nA),gB=apts.filter(a=>a.bedrooms==nB);
   const first=pref()=="any"?`Te da igual con quién duermes → empezamos con <b>${nA} dormitorios</b>.`:`Duermes <b>${esc(choiceTxt(me,pref()))}</b> → necesitamos <b>${nA} dormitorios</b>.`;
   const second=alone?`<div class="warn">🚫 <b>No es posible dormir ${aloneTxt()}</b> en estos apartamentos (solo 2 dormitorios). Alguien tiene que dormir con otra persona.</div>`:`<div class="note">ℹ️ Estos apartamentos tienen <b>más dormitorios</b> (3).</div>`;
@@ -159,7 +197,7 @@ function render(){
  const miss=USERS.map(u=>u+" "+apts.filter(a=>!votes.some(v=>v.apartment_id==a.id&&v.voter==u)).length).join(" · ");
  const sleep=USERS.map(u=>{const c=(prefs.find(x=>x.voter==u)||{}).choice;return `<tr><td>${u}</td><td>${c?esc(choiceTxt(u,c)):"❓ aún no eligió"}</td></tr>`}).join("");
  main.innerHTML=`<h2>📊 Estado de la votación</h2><p style="font-size:15px">⭐ me gusta · ☆ me da igual · 🔴 no me gusta · ? aún no votó · toca el nombre para ver el apartamento</p><table><tr><th>Apartamento</th><th class="c">Dorm.</th>${USERS.map(u=>`<th class="c">${u}</th>`).join("")}<th class="c">Pts</th></tr>${r.map(({a,s})=>`<tr><td><a href="#" onclick="jump(${a.id});return false">${esc(name(a))}</a>${a.is_new?" 🆕":""}</td><td class="c">${esc(a.bedrooms)}</td>${USERS.map(u=>`<td class="c">${vf(a,u)}</td>`).join("")}<td class="c"><b>${sg(s)}</b></td></tr>`).join("")}</table><p style="font-size:15px">Faltan por votar: ${miss}</p><h3>🛏️ ¿Con quién duerme cada uno?</h3><table><tr><th>Quién</th><th>Elección</th></tr>${sleep}</table>`;
- nav.innerHTML=`<button class="g" onclick="go('list')">← Volver</button><button onclick="go('list')">Cambiar mis votos</button>`}
+ nav.innerHTML=`<button class="g" onclick="go('list')">← Volver</button><button onclick="go('map')">🗺️ Mapa</button>`}
 function go(s){step=s;render();scrollTo(0,0)}
 function pick(u){me=u;localStorage.setItem("me",u);go("w2")}
 async function vote(id,s){
