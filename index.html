@@ -69,7 +69,7 @@ const q=(new URLSearchParams(location.search).get("u")||"").toLowerCase();
 let me=P[q]||localStorage.getItem("me")||"";
 if(!USERS.includes(me))me="";
 if(P[q])localStorage.setItem("me",me);
-let step="w1",prev="list1",apts=[],votes=[],sig="";
+let step="w1",prev="list1",apts=[],votes=[],prefs=[],sig="";
 const IMGS={};
 const H={apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,"Content-Type":"application/json"};
 const api=(p,o={})=>fetch(SUPABASE_URL+"/rest/v1/"+p,{headers:H,...o}).then(r=>r.status==204?null:r.json());
@@ -77,15 +77,15 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const $=id=>document.getElementById(id);
 const rid=a=>(String(a.url).match(/rooms\/(\d+)/)||[])[1]||"";
 const name=a=>a.title||"Apartamento "+rid(a).slice(-4);
-const pref=()=>localStorage.getItem("pref_"+me)||"";
+const pref=()=>{const m=prefs.find(x=>x.voter==me);return m?m.choice:(localStorage.getItem("pref_"+me)||"")};
 const n1=()=>pref()=="alone"?3:2;
-const aloneTxt=()=>me=="Swen"?"solo":"sola";
+const choiceTxt=(u,c)=>c=="alone"?(u=="Swen"?"solo":"sola"):c=="any"?"me da igual":"con "+c;
 function options(){const ps=me=="Swen"?["Olivia","Amelia"]:["Papá",USERS.find(u=>u!=me&&u!="Swen")];
- return ps.map(p=>({v:p,t:"con "+p,e:p=="Papá"?"👨":"👧"})).concat([{v:"alone",t:aloneTxt(),e:"🛏️"}])}
-function prefText(){const p=pref();return !p?"":p=="alone"?aloneTxt():"con "+p}
-function setPref(v){localStorage.setItem("pref_"+me,v);go("list1")}
-async function load(){try{const a=await api("apartments?order=id"),v=await api("votes");apts=a;votes=v;
- const s=JSON.stringify(a);if(s!==sig||step=="ov"){sig=s;render()}else paint()}catch(e){}}
+ return ps.map(p=>({v:p,l:(p=="Papá"?"👨":"👧")+" Duermo con "+p})).concat([{v:"alone",l:"🛏️ Duermo "+choiceTxt(me,"alone")},{v:"any",l:"🤷 Me da igual"}])}
+function setPref(v){localStorage.setItem("pref_"+me,v);prefs=prefs.filter(x=>x.voter!=me).concat([{voter:me,choice:v}]);
+ api("prefs?on_conflict=voter",{method:"POST",headers:{...H,Prefer:"resolution=merge-duplicates"},body:JSON.stringify({voter:me,choice:v,updated_at:new Date().toISOString()})});go("list1")}
+async function load(){try{const a=await api("apartments?order=id"),v=await api("votes"),p=await api("prefs");apts=a;votes=v;if(Array.isArray(p))prefs=p;
+ const s=JSON.stringify(a)+"|"+pref();if(s!==sig||step=="ov"){sig=s;render()}else paint()}catch(e){}}
 const sum=id=>votes.filter(x=>x.apartment_id==id).reduce((s,x)=>s+x.stars,0);
 const sg=n=>n>0?"+"+n:String(n);
 function face(x){return x==null?"?":x>0?"⭐":x<0?"🔴":"☆"}
@@ -138,16 +138,18 @@ function render(){
   <p>Puedes cambiar tu voto cuando quieras. Gana el apartamento con más puntos. 🏆</p></div>`;
   nav.innerHTML=`<button class="g" onclick="go('w1')">← Atrás</button><button onclick="go('pref')">¡Siguiente! →</button>`;return}
  if(step=="pref"){
-  main.innerHTML=`<h2>🛏️ ¿Con quién quieres dormir?</h2><p>Esto nos dice cuántos dormitorios necesitamos.</p>${options().map(o=>`<button class="opt ${pref()==o.v?"on":""}" onclick="setPref('${o.v}')">${o.e} Duermo ${o.t}</button>`).join("")}`;
+  main.innerHTML=`<h2>🛏️ ¿Con quién quieres dormir?</h2><p>Esto nos dice cuántos dormitorios necesitamos.</p>${options().map(o=>`<button class="opt ${pref()==o.v?"on":""}" onclick="setPref('${o.v}')">${o.l}</button>`).join("")}`;
   nav.innerHTML=`<button class="g" onclick="go('w2')">← Atrás</button>${pref()?`<button onclick="go('list1')">Siguiente →</button>`:""}`;return}
  if(isList){const n=step=="list1"?n1():(n1()==2?3:2),l=apts.filter(a=>a.bedrooms==n);
-  const note=step=="list1"?`<div class="note">Duermes <b>${esc(prefText())}</b> → necesitamos <b>${n} dormitorios</b>. <a href="#" onclick="go('pref');return false">✏️ Cambiar</a></div>`:(n==2?`<div class="warn">⚠️ <b>¡Atención!</b> Estos apartamentos tienen <b>menos dormitorios</b> (solo 2). Alguien tendría que compartir.</div>`:`<div class="note">ℹ️ Estos apartamentos tienen <b>más dormitorios</b> (3).</div>`);
+  const first=pref()=="any"?`Te da igual con quién duermes → empezamos con <b>${n} dormitorios</b>.`:`Duermes <b>${esc(choiceTxt(me,pref()))}</b> → necesitamos <b>${n} dormitorios</b>.`;
+  const note=step=="list1"?`<div class="note">${first} <a href="#" onclick="go('pref');return false">✏️ Cambiar</a></div>`:(n==2?`<div class="warn">⚠️ <b>¡Atención!</b> Estos apartamentos tienen <b>menos dormitorios</b> (solo 2). Alguien tendría que compartir.</div>`:`<div class="note">ℹ️ Estos apartamentos tienen <b>más dormitorios</b> (3).</div>`);
   main.innerHTML=`<h2>🚪 Apartamentos con ${n} dormitorios</h2>${note}`+(l.map(card).join("")||"<p>Todavía no hay apartamentos.</p>");
   nav.innerHTML=step=="list1"?`<button class="g" onclick="go('pref')">← Atrás</button><button onclick="go('list2')">Siguiente: ${n==3?2:3} dormitorios →</button>`:`<button class="g" onclick="go('list1')">← Atrás</button><button onclick="ov()">Ver estado →</button>`;
   paint();sdk();return}
  const r=apts.map(a=>({a,s:sum(a.id)})).sort((x,y)=>y.s-x.s||x.a.bedrooms-y.a.bedrooms);
  const miss=USERS.map(u=>u+" "+apts.filter(a=>!votes.some(v=>v.apartment_id==a.id&&v.voter==u)).length).join(" · ");
- main.innerHTML=`<h2>📊 Estado de la votación</h2><p style="font-size:15px">⭐ me gusta · ☆ me da igual · 🔴 no me gusta · ? aún no votó · toca el nombre para ver el apartamento</p><table><tr><th>Apartamento</th><th class="c">Dorm.</th>${USERS.map(u=>`<th class="c">${u}</th>`).join("")}<th class="c">Pts</th></tr>${r.map(({a,s})=>`<tr><td><a href="#" onclick="jump(${a.id});return false">${esc(name(a))}</a>${a.is_new?" 🆕":""}</td><td class="c">${esc(a.bedrooms)}</td>${USERS.map(u=>`<td class="c">${vf(a,u)}</td>`).join("")}<td class="c"><b>${sg(s)}</b></td></tr>`).join("")}</table><p style="font-size:15px">Faltan por votar: ${miss}</p>`;
+ const sleep=USERS.map(u=>{const c=(prefs.find(x=>x.voter==u)||{}).choice;return `<tr><td>${u}</td><td>${c?esc(choiceTxt(u,c)):"❓ aún no eligió"}</td></tr>`}).join("");
+ main.innerHTML=`<h2>📊 Estado de la votación</h2><p style="font-size:15px">⭐ me gusta · ☆ me da igual · 🔴 no me gusta · ? aún no votó · toca el nombre para ver el apartamento</p><table><tr><th>Apartamento</th><th class="c">Dorm.</th>${USERS.map(u=>`<th class="c">${u}</th>`).join("")}<th class="c">Pts</th></tr>${r.map(({a,s})=>`<tr><td><a href="#" onclick="jump(${a.id});return false">${esc(name(a))}</a>${a.is_new?" 🆕":""}</td><td class="c">${esc(a.bedrooms)}</td>${USERS.map(u=>`<td class="c">${vf(a,u)}</td>`).join("")}<td class="c"><b>${sg(s)}</b></td></tr>`).join("")}</table><p style="font-size:15px">Faltan por votar: ${miss}</p><h3>🛏️ ¿Con quién duerme cada uno?</h3><table><tr><th>Quién</th><th>Elección</th></tr>${sleep}</table>`;
  nav.innerHTML=`<button class="g" onclick="go('${prev=="list2"?"list2":"list1"}')">← Volver</button><button onclick="go('list1')">Cambiar mis votos</button>`}
 function go(s){step=s;render();scrollTo(0,0)}
 function pick(u){me=u;localStorage.setItem("me",u);go("w2")}
