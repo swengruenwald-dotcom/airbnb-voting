@@ -53,6 +53,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const $=id=>document.getElementById(id);
 const rid=a=>(String(a.url).match(/rooms\/(\d+)/)||[])[1]||"";
 const name=a=>a.title||"Apartamento "+rid(a).slice(-4);
+const big=s=>s.replace(/im_w=\d+/,"im_w=900");
 async function load(){try{const a=await api("apartments?order=id"),v=await api("votes");apts=a;votes=v;
  const s=JSON.stringify(a);if(s!==sig||step==4){sig=s;render()}else paint()}catch(e){}}
 const sum=id=>votes.filter(x=>x.apartment_id==id).reduce((s,x)=>s+x.stars,0);
@@ -63,9 +64,9 @@ function card(a){
  const imgs=(a.images||"").split(/\s+/).filter(Boolean);
  const chips=`<span>🚪 ${esc(a.bedrooms)} dormitorios</span>`+(a.beds?`<span>🛏️ ${esc(a.beds)} camas</span>`:"")+(a.baths?`<span>🛁 ${esc(a.baths)} baños</span>`:"");
  const badge=a.is_new?'<div class="new">🆕 ¡Nuevo!</div>':"";
- const top=imgs.length?`<div class="gal">${imgs.map(s=>`<img loading="lazy" src="${esc(s)}" alt="">`).join("")}</div><div class="ttl">${badge}<h2>${esc(name(a))}</h2><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Ver en Airbnb</a></div>`:`<div class="embed">${badge}<div class="airbnb-embed-frame" data-id="${id}" data-view="home" data-hide-price="true" style="width:100%;max-width:450px;height:300px;margin:auto"><a href="${u}">Ver en Airbnb</a></div></div>`;
+ const top=imgs.length?`<div class="gal">${imgs.map(s=>`<img loading="lazy" src="${esc(big(s))}" alt="">`).join("")}</div><div class="ttl">${badge}<h2>${esc(name(a))}</h2><a class="btn" href="${esc(u)}" target="_blank" rel="noopener">Ver en Airbnb</a></div>`:`<div class="embed">${badge}<div class="airbnb-embed-frame" data-id="${id}" data-view="home" data-hide-price="true" style="width:100%;max-width:450px;height:300px;margin:auto"><a href="${u}">Ver en Airbnb</a></div></div>`;
  return `<div class="card">${top}
- ${a.address?`<iframe loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(a.address)}&z=14&output=embed"></iframe>`:""}
+ ${a.address?`<iframe loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(a.address)}&z=15&output=embed"></iframe>`:""}
  <div class="in"><div class="facts">${chips}</div>
  <div class="vote" id="v${a.id}"></div><div class="res" id="r${a.id}"></div></div></div>`}
 function paint(){apts.forEach(a=>{
