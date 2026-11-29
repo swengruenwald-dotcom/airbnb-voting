@@ -10,8 +10,10 @@ h1{font-size:22px}
 input,textarea,select{width:100%;box-sizing:border-box;padding:10px;margin:4px 0;font-size:16px}
 button{font-size:16px;padding:12px;border:0;border-radius:10px;cursor:pointer}
 .save{background:#222;color:#fff;width:100%;margin-top:8px}
+.start{background:#22a559;color:#fff;width:100%;margin:8px 0}
 .card{background:#fff;border-radius:12px;padding:12px;margin:10px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .del{background:#fdd;color:#900}
+.tag{background:#22a559;color:#fff;border-radius:8px;padding:2px 8px;font-size:13px}
 #msg{color:#070;min-height:22px}
 small{color:#666}
 </style></head><body><main>
@@ -23,9 +25,10 @@ small{color:#666}
 <input id="a" placeholder="Ort für die Karte (z.B. Concón, Valparaíso, Chile)">
 <input id="beds" type="number" placeholder="Betten (optional)">
 <input id="ba" type="number" step="0.5" placeholder="Bäder (optional)">
-<button class="save" onclick="add()">Speichern</button>
+<button class="save" onclick="add()">Speichern (wird als 🆕 Nuevo markiert)</button>
 <div id="msg"></div>
 <h2>Vorhandene Apartments</h2>
+<button class="start" onclick="setStart()">✅ Aktuelle Auswahl als Startauswahl festlegen (entfernt alle 🆕)</button>
 <div id="list"></div>
 </main>
 <script>
@@ -36,14 +39,21 @@ const api=(p,o={})=>fetch(SUPABASE_URL+"/rest/v1/"+p,{headers:H,...o}).then(r=>r
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function load(){const l=await api("apartments?order=bedrooms,id");
- $("list").innerHTML=l.map(a=>`<div class="card"><span><b>${esc(a.title||a.url)}</b><br>${esc(a.bedrooms)} Schlafzimmer</span><button class="del" onclick="del(${a.id})">Löschen</button></div>`).join("")||"<p>Noch keine.</p>"}
+ $("list").innerHTML=l.map(a=>`<div class="card"><span><b>${esc(a.title||a.url)}</b> ${a.is_new?'<span class="tag">🆕 Nuevo</span>':""}<br><select style="width:auto" onchange="setBed(${a.id},this.value)"><option value="2" ${a.bedrooms==2?"selected":""}>2 Schlafzimmer</option><option value="3" ${a.bedrooms==3?"selected":""}>3 Schlafzimmer</option></select></span><button class="del" onclick="del(${a.id})">Löschen</button></div>`).join("")||"<p>Noch keine.</p>"}
+async function setBed(id,v){await api("apartments?id=eq."+id,{method:"PATCH",body:JSON.stringify({bedrooms:+v})});$("msg").textContent="✅ Schlafzimmer geändert";load()}
+$("src").addEventListener("input",()=>{const s=$("src").value,g=(r)=>{const m=s.match(r);return m?m[1]:""};
+ const bd=g(/(\d+)\s+bedrooms?/i),bs=g(/(\d+)\s+beds?\b/i),ba=g(/(\d+(?:\.\d+)?)\s+baths?/i),loc=g(/\bin\s+([^·<\n]+?)\s*·/i);
+ if(bd&&(bd=="2"||bd=="3"))$("n").value=bd;
+ if(bs)$("beds").value=bs;if(ba)$("ba").value=ba;if(loc&&!$("a").value)$("a").value=loc;
+ if(bd||bs||ba)$("msg").textContent="ℹ️ Aus dem Code gelesen: "+(bd||"?")+" Schlafzimmer, "+(bs||"?")+" Betten, "+(ba||"?")+" Bäder – bitte prüfen und bei Bedarf ändern."});
 async function add(){
  const s=$("src").value,m=s.match(/rooms\/(\d+)/)||s.match(/data-id="(\d+)"/);
  if(!m)return alert("Keine Airbnb-ID gefunden. Bitte Link oder Einbettungscode einfügen.");
- const a={title:$("t").value||null,url:"https://www.airbnb.com/rooms/"+m[1],bedrooms:+$("n").value,beds:+$("beds").value||null,baths:+$("ba").value||null,address:$("a").value||null,images:""};
+ const a={title:$("t").value||null,url:"https://www.airbnb.com/rooms/"+m[1],bedrooms:+$("n").value,beds:+$("beds").value||null,baths:+$("ba").value||null,address:$("a").value||null,images:"",is_new:true};
  await api("apartments",{method:"POST",body:JSON.stringify(a)});
  document.querySelectorAll("input,textarea").forEach(x=>x.value="");
  $("msg").textContent="✅ Gespeichert";load()}
-async function del(id){if(confirm("Wirklich löschen?")){await api("apartments?id=eq."+id,{method:"DELETE"});load()}}
+async function del(id){if(confirm("Wirklich löschen? Die Stimmen gehen auch weg.")){await api("apartments?id=eq."+id,{method:"DELETE"});load()}}
+async function setStart(){if(confirm("Alle aktuellen Apartments als Startauswahl festlegen? Das Nuevo-Etikett verschwindet.")){await api("apartments?is_new=eq.true",{method:"PATCH",body:JSON.stringify({is_new:false})});$("msg").textContent="✅ Startauswahl festgelegt";load()}}
 load();
 </script></body></html>
